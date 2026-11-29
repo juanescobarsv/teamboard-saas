@@ -29,3 +29,8 @@
 - T04: `defineAction`/`defineQuery`/`defineRoute`, registry, JSON invocation log, ESLint import boundaries proven by fixture tests.
 | M04a | T07 | task/m04a-ui-primitives | #2 | merged (1 review loop: StatusBadge AA contrast; ~1k lines) |
 | M02 | T03+T04 | task/m02-auth-kit | #3 | merged (1 review loop: lint-boundary bypasses, runtime app-role check, branded OrgContext; ~2k additions) |
+
+### M03 (T05 + T06): suites, kit helpers, organization endpoints
+
+- T05: endpoint inventory (fake-registry proofs of each failure mode), isolation suite (app role and owner role), permission suite (4 roles x org endpoints, anonymous, public route checks), harness world with real Better Auth sessions; health and the auth handler are registered `defineRoute`s.
+- T06: `writeAudit`, `assertWithinLimit`, `consumeAiAction`, `rateLimit`, `systemOrgContext`/`enterOrg`; `org.current/listMine/create/setActive/delete`. A relative `./system-context` import slipped past the lint pattern; fixed with a fixture.

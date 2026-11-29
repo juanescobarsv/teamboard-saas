@@ -1,0 +1,99 @@
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ROLES } from "@teamboard/shared/roles";
+import { dbAvailable } from "@/test/db-harness";
+import { buildWorld, type World } from "./__suites__/harness";
+import { create, current, listMine, remove, setActive } from "./org";
+
+describe.skipIf(!dbAvailable)("organization endpoints", () => {
+  let w: World;
+  beforeAll(async () => {
+    w = await buildWorld();
+  }, 120_000);
+  afterAll(async () => {
+    await w.close();
+  });
+
+  it("org.current returns name, role and plan for every role", async () => {
+    for (const role of ROLES) {
+      const res = await current.run(await w.ctxOf(w.a.users[role]), {});
+      expect(res).toEqual({
+        ok: true,
+        data: { id: w.a.id, name: w.a.name, role, plan: "free" },
+      });
+    }
+  });
+
+  it("org.create writes organization, owner membership, Free subscription, audit and active org together", async () => {
+    const user = w.b.users.admin;
+    const res = await create.run(await w.userCtxOf(user), { name: "  Acme Robotics  " });
+    if (!res.ok) throw new Error(res.error.message);
+    expect(res.data.name).toBe("Acme Robotics");
+    const counts = await w.counts(res.data.id);
+    expect(counts).toMatchObject({ member: 1, subscriptions: 1, audit_events: 1 });
+
+    const sub = await w.db.owner.db.execute<{ plan: string; status: string }>(
+      sql`select plan, status from subscriptions where organization_id = ${res.data.id}`,
+    );
+    expect(sub.rows[0]).toMatchObject({ plan: "free", status: "active" });
+
+    const mine = await listMine.run(await w.userCtxOf(user), {});
+    expect(mine).toMatchObject({ ok: true });
+    if (!mine.ok) return;
+    expect(mine.data.map((o) => [o.id, o.role]).sort()).toEqual(
+      [
+        [w.b.id, "admin"],
+        [res.data.id, "owner"],
+      ].sort(),
+    );
+    expect((await w.userCtxOf(user)).activeOrganizationId).toBe(res.data.id);
+    // The new owner role resolves through the real session.
+    const ctx = await w.ctxOf(user);
+    expect(ctx).toMatchObject({ organizationId: res.data.id, role: "owner" });
+  });
+
+  it("org.create validates the name", async () => {
+    const ctx = await w.userCtxOf(w.a.users.owner);
+    for (const name of ["", "   ", "x".repeat(81)]) {
+      expect(await create.run(ctx, { name })).toMatchObject({
+        ok: false,
+        error: { code: "invalid_input" },
+      });
+    }
+  });
+
+  it("org.setActive switches to an organization the user is in and 404s for any other", async () => {
+    await w.reset();
+    const user = w.a.users.member;
+    expect(await setActive.run(await w.userCtxOf(user), { organizationId: w.b.id })).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+    expect((await w.userCtxOf(user)).activeOrganizationId).toBe(w.a.id);
+    expect(await setActive.run(await w.userCtxOf(user), { organizationId: w.a.id })).toEqual({
+      ok: true,
+      data: { organizationId: w.a.id },
+    });
+    expect(await setActive.run(await w.userCtxOf(user), { organizationId: "nope" })).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+  });
+
+  it("org.delete is owner only and cascades every tenant row, leaving other organizations alone", async () => {
+    await w.reset();
+    const bBefore = await w.counts(w.b.id);
+    for (const role of ["admin", "member", "viewer"] as const) {
+      const res = await remove.run(await w.ctxOf(w.a.users[role]), {});
+      expect(res).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    }
+    expect(Object.values(await w.counts(w.a.id)).every((n) => n > 0)).toBe(true);
+
+    const res = await remove.run(await w.ctxOf(w.a.users.owner), {});
+    expect(res).toEqual({ ok: true, data: { deleted: true } });
+    expect(Object.values(await w.counts(w.a.id)).every((n) => n === 0)).toBe(true);
+    expect(await w.counts(w.b.id)).toEqual(bBefore);
+    // Sessions of the deleted organization no longer resolve an organization context.
+    await expect(w.ctxOf(w.a.users.owner)).rejects.toThrow(/no organization context/);
+  });
+});

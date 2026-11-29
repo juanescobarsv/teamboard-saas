@@ -1,0 +1,24 @@
+import { sql } from "drizzle-orm";
+import { RateLimited } from "@teamboard/shared/errors";
+import { getDb, type Db } from "@/db/client";
+
+/**
+ * Fixed-window counter in Postgres (`rate_limits`, one atomic upsert shared by every instance).
+ * Call number `limit + 1` inside the window throws `RateLimited`. Runs on its own connection, not
+ * the caller's transaction, so a rolled-back request still counts.
+ */
+export async function rateLimit(
+  key: string,
+  limit: number,
+  windowSeconds: number,
+  db: Db = getDb(),
+): Promise<void> {
+  const expired = sql`rate_limits.window_start <= now() - make_interval(secs => ${windowSeconds})`;
+  const res = await db.execute<{ count: number }>(sql`
+    insert into rate_limits (key, window_start, count) values (${key}, now(), 1)
+    on conflict (key) do update set
+      window_start = case when ${expired} then now() else rate_limits.window_start end,
+      count = case when ${expired} then 1 else rate_limits.count + 1 end
+    returning count`);
+  if (Number(res.rows[0]?.count) > limit) throw new RateLimited("rate limit exceeded");
+}

@@ -18,6 +18,7 @@ const m = {
     "Import tenant tables from @/db/schema/tenant; the @/db/schema barrel also exports auth and system tables.",
   system:
     "systemOrgContext is limited to server/billing/processor.ts, server/endpoints/{org,members}.ts and src/db/seed.",
+  orgs: "server/auth/organizations.ts takes raw IDs; only server/endpoints/{org,members}.ts and server/auth/** may import it.",
   mint: "unsafeMintOrgContext is for server/kit/system-context.ts only; use resolveOrgContext.",
 };
 
@@ -33,7 +34,7 @@ const pages = {
     "**/server/repo",
     "**/server/repo/**",
     "@/server/kit/system-context",
-    "**/kit/system-context",
+    "**/system-context",
   ],
   message: m.pages,
 };
@@ -52,14 +53,20 @@ const systemSchema = {
   message: m.systemSchema,
 };
 const system = {
-  group: ["@/server/kit/system-context", "**/kit/system-context"],
+  // `**/system-context` also catches the sibling import `./system-context` from server/kit.
+  group: ["@/server/kit/system-context", "**/system-context"],
   importNames: ["systemOrgContext"],
   message: m.system,
 };
 const mint = {
-  group: ["@/server/auth/org-context", "**/auth/org-context"],
+  group: ["@/server/auth/org-context", "**/auth/org-context", "**/org-context"],
   importNames: ["unsafeMintOrgContext"],
   message: m.mint,
+};
+
+const orgs = {
+  group: ["@/server/auth/organizations", "**/auth/organizations"],
+  message: m.orgs,
 };
 
 const restrict = (...patterns) => ({
@@ -86,33 +93,36 @@ const src = ["src/**/*.{ts,tsx,mts}"];
 const boundaries = [
   {
     files: src,
-    rules: { ...restrict(authSchema, systemSchema, system, mint, barrel), ...ownerUrl },
+    rules: { ...restrict(authSchema, systemSchema, system, mint, orgs, barrel), ...ownerUrl },
   },
   {
     files: ["src/app/**", "src/components/**"],
-    rules: { ...restrict(pages, authSchema, systemSchema, system, mint, barrel), ...ownerUrl },
+    rules: {
+      ...restrict(pages, authSchema, systemSchema, system, mint, orgs, barrel),
+      ...ownerUrl,
+    },
   },
   {
     files: ["src/server/auth/**"],
     rules: { ...restrict(systemSchema, system, mint, barrel), ...ownerUrl },
   },
-  { files: ["src/db/**"], rules: { ...restrict(authSchema, system, mint), ...ownerUrl } },
+  { files: ["src/db/**"], rules: { ...restrict(authSchema, system, mint, orgs), ...ownerUrl } },
   { files: ["src/db/seed/**"], rules: { "no-restricted-imports": "off", ...ownerUrl } },
   {
     files: ["src/db/migrate.ts"],
-    rules: { ...restrict(authSchema, system, mint), "no-restricted-syntax": "off" },
+    rules: { ...restrict(authSchema, system, mint, orgs), "no-restricted-syntax": "off" },
   },
   {
     files: ["src/server/billing/**"],
-    rules: { ...restrict(authSchema, system, mint, barrel), ...ownerUrl },
+    rules: { ...restrict(authSchema, system, mint, orgs, barrel), ...ownerUrl },
   },
   {
     files: ["src/server/billing/processor.ts"],
-    rules: { ...restrict(authSchema, mint, barrel), ...ownerUrl },
+    rules: { ...restrict(authSchema, mint, orgs, barrel), ...ownerUrl },
   },
   {
     files: ["src/server/ai/budget.ts", "src/server/kit/rate-limit.ts"],
-    rules: { ...restrict(authSchema, system, mint, barrel), ...ownerUrl },
+    rules: { ...restrict(authSchema, system, mint, orgs, barrel), ...ownerUrl },
   },
   {
     files: ["src/server/endpoints/org.ts", "src/server/endpoints/members.ts"],
@@ -120,15 +130,10 @@ const boundaries = [
   },
   {
     files: ["src/server/kit/system-context.ts"],
-    rules: { ...restrict(authSchema, systemSchema, barrel), ...ownerUrl },
-  },
-  // TODO(T05): the health route becomes a registered endpoint and loses this exemption.
-  {
-    files: ["src/app/api/health/route.ts"],
-    rules: { ...restrict(authSchema, systemSchema, system, mint, barrel), ...ownerUrl },
+    rules: { ...restrict(authSchema, systemSchema, orgs, barrel), ...ownerUrl },
   },
   {
-    files: ["src/**/*.test.{ts,tsx}", "src/test/**"],
+    files: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/server/endpoints/__suites__/**"],
     rules: { "no-restricted-imports": "off", "no-restricted-syntax": "off" },
   },
 ].map((c) => ({ name: "teamboard/boundaries", ...c }));

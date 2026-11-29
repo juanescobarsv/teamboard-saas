@@ -4,6 +4,13 @@ import type { OrgContext } from "@/server/auth/org-context";
 import { ensureAppRole, getDb, type Db } from "./client";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+declare const orgTxBrand: unique symbol;
+/**
+ * A transaction with `app.org_id` set, as handed to `access.kind = "org"` handlers. Type-level
+ * brand only: `writeAudit` and friends accept this and refuse an unscoped `Tx`.
+ */
+export type OrgTx = Tx & { readonly [orgTxBrand]: true };
 /**
  * What a transaction needs from a tenant context. The branded `OrgContext` of
  * `server/auth/org-context` (derived from the session, never from client input) satisfies it.
@@ -48,9 +55,9 @@ export function createTxRunner(getHandle: () => Db): TxRunner {
 const runner = createTxRunner(getDb);
 
 /** Runtime entry point: the branded `OrgContext` only, after the app-role check (ADR-015). */
-export async function withOrgTx<T>(ctx: OrgContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export async function withOrgTx<T>(ctx: OrgContext, fn: (tx: OrgTx) => Promise<T>): Promise<T> {
   await ensureAppRole();
-  return runner.withOrgTx(ctx, fn);
+  return runner.withOrgTx(ctx, (tx) => fn(tx as OrgTx));
 }
 
 export async function withSystemTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {

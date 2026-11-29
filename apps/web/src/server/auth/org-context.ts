@@ -24,13 +24,33 @@ export type UserContext = {
   readonly activeOrganizationId: string | null;
 };
 
+/**
+ * Runtime side of the brand: every context minted here is remembered, so `endpoint.run` can tell a
+ * real context from a plain object a client deserialized into a server action.
+ */
+const mintedOrg = new WeakSet<object>();
+const mintedUser = new WeakSet<object>();
+
+export const isMintedOrgContext = (x: unknown): x is OrgContext =>
+  typeof x === "object" && x !== null && mintedOrg.has(x);
+export const isMintedUserContext = (x: unknown): x is UserContext =>
+  typeof x === "object" && x !== null && mintedUser.has(x);
+
+function mintUserContext(input: UserContext): UserContext {
+  const ctx = Object.freeze({ ...input });
+  mintedUser.add(ctx);
+  return ctx;
+}
+
 /** Mints an `OrgContext` without a session. Import-restricted; only `systemOrgContext` may use it. */
 export function unsafeMintOrgContext(input: {
   organizationId: string;
   userId: string;
   role: Role;
 }): OrgContext {
-  return Object.freeze({ ...input }) as unknown as OrgContext;
+  const ctx = Object.freeze({ ...input }) as unknown as OrgContext;
+  mintedOrg.add(ctx);
+  return ctx;
 }
 
 async function requestHeaders(): Promise<Headers> {
@@ -45,11 +65,11 @@ export async function resolveUserContextWith(
 ): Promise<UserContext | null> {
   const session = await auth.api.getSession({ headers });
   if (!session) return null;
-  return {
+  return mintUserContext({
     userId: session.user.id,
     email: session.user.email,
     activeOrganizationId: session.session.activeOrganizationId ?? null,
-  };
+  });
 }
 
 export type SessionContexts = { user: UserContext | null; org: OrgContext | null };

@@ -1,9 +1,6 @@
-import { getAuth } from "@/server/auth/auth";
-import { allowlistedHandler } from "@/server/auth/http-allowlist";
+import { authGet, authPost } from "@/server/endpoints/system";
 
 export const dynamic = "force-dynamic";
 
-const handle = allowlistedHandler((req) => getAuth().handler(req));
-
-export const GET = handle;
-export const POST = handle;
+export const GET = authGet.handler;
+export const POST = authPost.handler;

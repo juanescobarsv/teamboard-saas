@@ -33,3 +33,8 @@ export function listEndpoints(): RegisteredEndpoint[] {
 export function getEndpoint(id: string): RegisteredEndpoint | undefined {
   return store.get(id);
 }
+
+/** Test hook: forget every endpoint (for tests that re-evaluate modules with `vi.resetModules`). */
+export function resetRegistry(): void {
+  store.clear();
+}

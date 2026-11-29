@@ -23,6 +23,7 @@ import type { OrgContext, UserContext } from "@/server/auth/org-context";
 const trace: string[] = [];
 const session: { user: UserContext | null; org: OrgContext | null } = { user: null, org: null };
 const fakeTx = { fake: true };
+const minted = vi.hoisted(() => ({ org: new WeakSet<object>(), user: new WeakSet<object>() }));
 
 vi.mock("@/db/tx", () => ({
   withOrgTx: async (ctx: { organizationId: string }, fn: (tx: unknown) => Promise<unknown>) => {
@@ -36,19 +37,28 @@ vi.mock("@/db/tx", () => ({
 }));
 vi.mock("@/server/auth/org-context", () => ({
   resolveSessionContexts: async () => session,
+  isMintedOrgContext: (x: unknown) => typeof x === "object" && x !== null && minted.org.has(x),
+  isMintedUserContext: (x: unknown) => typeof x === "object" && x !== null && minted.user.has(x),
 }));
 
 const { defineAction, defineQuery, defineRoute, isCrossOrigin } = await import("./endpoint");
 const { getEndpoint, listEndpoints } = await import("./registry");
 
-const user = (extra: Partial<UserContext> = {}): UserContext => ({
-  userId: "u1",
-  email: "someone@example.test",
-  activeOrganizationId: "o1",
-  ...extra,
-});
-const org = (role: Role): OrgContext =>
-  ({ organizationId: "o1", userId: "u1", role }) as unknown as OrgContext;
+const user = (extra: Partial<UserContext> = {}): UserContext => {
+  const ctx = {
+    userId: "u1",
+    email: "someone@example.test",
+    activeOrganizationId: "o1",
+    ...extra,
+  };
+  minted.user.add(ctx);
+  return ctx;
+};
+const org = (role: Role): OrgContext => {
+  const ctx = { organizationId: "o1", userId: "u1", role } as unknown as OrgContext;
+  minted.org.add(ctx);
+  return ctx;
+};
 
 let n = 0;
 const id = (p: string) => `${p}.${++n}`;

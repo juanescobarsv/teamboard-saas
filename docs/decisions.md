@@ -183,3 +183,10 @@ ADR-014's transaction-bound adapter works in better-auth 1.7.28: a Proxy over th
 The pipeline follows plan T04 (session, membership, Zod, `can()`, transaction); handlers are `(ctx, tx, input, meta)`; `user` access runs in `withSystemTx`, `public` runs with no transaction.
 The registry rejects duplicate IDs except under `next dev`, where hot reload re-evaluates modules. Cross-origin is judged only when an `Origin` header is present (browsers always send it on cross-site writes).
 Cost: the auth HTTP route is not yet a registered `defineRoute`; T05 converts it together with health.
+
+## ADR-032 Suites, org-scoped transactions and organization endpoints (M03) (2026-11-29)
+
+`OrgTx` is a type-level brand on the transaction `withOrgTx` hands to `org` handlers; `writeAudit`, `assertWithinLimit` and `consumeAiAction` accept it only, and `enterOrg(tx, ctx)` (in `system-context.ts`) scopes a `user` or system transaction, as `org.create` does for the new organization, so audit and subscription rows commit with it.
+Permission-matrix cells with no endpoint yet are listed in `__suites__/pending-cells.ts`; the inventory fails on an unlisted gap and on a listed cell that gained an endpoint, so each endpoint task deletes its own lines.
+The harness `reset()` re-seeds both organizations with the same IDs after every suite call, so permitted destructive calls (`org.delete`) are exercised without rebuilding sessions.
+Organization, member and session tables are touched only in `server/auth/organizations.ts`; `org.setActive` updates all of the user's sessions, and `org.delete` writes no audit row because the trail cascades with the organization.

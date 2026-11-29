@@ -154,17 +154,22 @@ describe.skipIf(!dbAvailable)("database runtime", () => {
     try {
       process.env.DATABASE_URL_APP = t.appUrl;
       await closeDb();
-      vi.resetModules();
-      let route = await import("@/app/api/health/route");
-      let res = await route.GET();
+      const req = () => new Request("http://localhost:3000/api/health");
+      // Re-evaluating the route registers its endpoint again; start from an empty registry.
+      const fresh = async () => {
+        vi.resetModules();
+        (await import("@/server/kit/registry")).resetRegistry();
+        return import("@/app/api/health/route");
+      };
+      let route = await fresh();
+      let res = await route.GET(req());
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ db: "ok", rls: "enforced" });
 
       process.env.DATABASE_URL_APP = t.ownerUrl;
       await (await import("../client")).closeDb();
-      vi.resetModules();
-      route = await import("@/app/api/health/route");
-      res = await route.GET();
+      route = await fresh();
+      res = await route.GET(req());
       expect(res.status).toBe(503);
       await (await import("../client")).closeDb();
     } finally {

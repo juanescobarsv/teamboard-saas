@@ -1,9 +1,11 @@
 import type { z } from "zod";
 import { can, type Action, type Permission, type Resource } from "@teamboard/shared/permissions";
 import { fail, ok, type ErrorCode, type Result } from "@teamboard/shared/errors";
-import { withOrgTx, withSystemTx, type Tx } from "@/db/tx";
+import { withOrgTx, withSystemTx, type OrgTx, type Tx } from "@/db/tx";
 import { logInvocation } from "@/lib/logger";
 import {
+  isMintedOrgContext,
+  isMintedUserContext,
   resolveSessionContexts,
   type OrgContext,
   type UserContext,
@@ -22,7 +24,11 @@ export type CtxOf<A extends Access> = A extends { kind: "org" }
   : A extends { kind: "user" }
     ? UserContext
     : null;
-export type TxOf<A extends Access> = A extends { kind: "public" } ? null : Tx;
+export type TxOf<A extends Access> = A extends { kind: "public" }
+  ? null
+  : A extends { kind: "org" }
+    ? OrgTx
+    : Tx;
 export type AnyCtx = OrgContext | UserContext | null;
 
 /** Passed to every handler as the fourth argument. */
@@ -126,14 +132,15 @@ async function execute<A extends Access, S extends z.ZodType, O>(
 function suppliedContext(access: Access, ctx: AnyCtx): Resolved {
   if (access.kind === "public") return { status: "ok", ctx: null };
   if (!ctx) return { status: "unauthenticated" };
-  // A context of the wrong kind behaves like action(): an org endpoint with no organization is
-  // not_found; a user endpoint without a session user is unauthenticated.
+  // Only contexts minted by org-context.ts count (module-private WeakSet); a plain object with the
+  // right shape, e.g. deserialized from a client, is unauthenticated. A genuine context of the
+  // wrong kind behaves like action(): an org endpoint with no organization is not_found; a user
+  // endpoint given an org context is unauthenticated.
   if (access.kind === "org") {
-    return "role" in ctx && "organizationId" in ctx
-      ? { status: "ok", ctx }
-      : { status: "not_found" };
+    if (isMintedOrgContext(ctx)) return { status: "ok", ctx };
+    return isMintedUserContext(ctx) ? { status: "not_found" } : { status: "unauthenticated" };
   }
-  return "email" in ctx ? { status: "ok", ctx } : { status: "unauthenticated" };
+  return isMintedUserContext(ctx) ? { status: "ok", ctx } : { status: "unauthenticated" };
 }
 
 async function sessionContext(access: Access, headers?: Headers): Promise<Resolved> {

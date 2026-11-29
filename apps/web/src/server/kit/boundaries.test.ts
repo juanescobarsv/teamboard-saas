@@ -146,6 +146,14 @@ const fixtures: Fixture[] = [
         'import { systemOrgContext } from "@/server/kit/system-context";\nexport const a = systemOrgContext;',
       ],
       [
+        "src/server/kit/limits.ts",
+        'import { systemOrgContext } from "./system-context";\nexport const a = systemOrgContext;',
+      ],
+      [
+        "src/app/_actions/org.ts",
+        'import { systemOrgContext } from "@/server/kit/system-context";\nexport const a = systemOrgContext;',
+      ],
+      [
         "src/server/billing/webhook.ts",
         'import { systemOrgContext } from "@/server/kit/system-context";\nexport const a = systemOrgContext;',
       ],
@@ -177,11 +185,51 @@ const fixtures: Fixture[] = [
         "src/server/endpoints/x.ts",
         'import { unsafeMintOrgContext } from "@/server/auth/org-context";\nexport const a = unsafeMintOrgContext;',
       ],
+      [
+        "src/server/auth/sibling.ts",
+        'import { unsafeMintOrgContext } from "./org-context";\nexport const a = unsafeMintOrgContext;',
+      ],
     ],
     good: [
       [
         "src/server/kit/system-context.ts",
         'import { unsafeMintOrgContext } from "@/server/auth/org-context";\nexport const a = unsafeMintOrgContext;',
+      ],
+    ],
+  },
+  {
+    rule: "server/auth/organizations.ts only from endpoints/{org,members}.ts and server/auth",
+    expected: RESTRICT,
+    bad: [
+      [
+        "src/server/endpoints/tasks.ts",
+        'import { deleteOrganization } from "@/server/auth/organizations";\nexport const a = deleteOrganization;',
+      ],
+      [
+        "src/server/endpoints/rel.ts",
+        'import { deleteOrganization } from "../auth/organizations";\nexport const a = deleteOrganization;',
+      ],
+      [
+        "src/app/_actions/x.ts",
+        'import { deleteOrganization } from "@/server/auth/organizations";\nexport const a = deleteOrganization;',
+      ],
+      [
+        "src/server/kit/x.ts",
+        'import { deleteOrganization } from "../auth/organizations";\nexport const a = deleteOrganization;',
+      ],
+    ],
+    good: [
+      [
+        "src/server/endpoints/org.ts",
+        'import { deleteOrganization } from "@/server/auth/organizations";\nexport const a = deleteOrganization;',
+      ],
+      [
+        "src/server/endpoints/members.ts",
+        'import { deleteOrganization } from "@/server/auth/organizations";\nexport const a = deleteOrganization;',
+      ],
+      [
+        "src/server/auth/other.ts",
+        'import { deleteOrganization } from "./organizations";\nexport const a = deleteOrganization;',
       ],
     ],
   },
