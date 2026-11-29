@@ -34,3 +34,5 @@
 
 - T05: endpoint inventory (fake-registry proofs of each failure mode), isolation suite (app role and owner role), permission suite (4 roles x org endpoints, anonymous, public route checks), harness world with real Better Auth sessions; health and the auth handler are registered `defineRoute`s.
 - T06: `writeAudit`, `assertWithinLimit`, `consumeAiAction`, `rateLimit`, `systemOrgContext`/`enterOrg`; `org.current/listMine/create/setActive/delete`. A relative `./system-context` import slipped past the lint pattern; fixed with a fixture.
+| M05a | T09 | task/m05a-seed | #4 | merged (approved first pass) |
+| M03 | T05+T06 | task/m03-suites-org | #5 | merged (1 review loop: inventory scan bypasses; OrgContext brand now enforced at runtime via WeakSet) |
