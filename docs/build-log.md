@@ -21,4 +21,9 @@
 | M01      | T01+T02 | task/m01-db-schema | in review | DB runtime, app role, migrations, schema with RLS, harness, CI Postgres |
 
 - M01: all architecture section 7 dependencies and scripts declared; `@better-auth/cli` not installed (registry returned 403 for its pinned better-auth 1.4); `schema/auth.ts` is hand-written to the CLI's Drizzle shape.
-| M01 | T01+T02 | task/m01-db-schema | #1 | merged (1 review loop; ~1.7k lines hand-written, over the ADR-029 estimate) |
+  | M01 | T01+T02 | task/m01-db-schema | #1 | merged (1 review loop; ~1.7k lines hand-written, over the ADR-029 estimate) |
+
+### M02 (T03 + T04): auth server and endpoint kit
+
+- T03: permission matrix and error codes in `packages/shared` (subpath exports map declared for all seven subpaths), Better Auth config with roles generated from the matrix, transaction-bound adapter (worked, no fallback), branded `OrgContext`, HTTP allowlist, DB rate limit.
+- T04: `defineAction`/`defineQuery`/`defineRoute`, registry, JSON invocation log, ESLint import boundaries proven by fixture tests.

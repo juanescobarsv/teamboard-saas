@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestDatabase, dbAvailable, type TestDatabase } from "@/test/db-harness";
 import { assertAppRole } from "../assert-app-role";
 import { closeDb, createDb } from "../client";
-import { createTxRunner, currentTx } from "../tx";
+import { createTxRunner, currentTx, withOrgTx, withSystemTx } from "../tx";
+import { unsafeMintOrgContext } from "@/server/auth/org-context";
 
 describe.skipIf(!dbAvailable)("database runtime", () => {
   let t: TestDatabase;
@@ -60,6 +61,26 @@ describe.skipIf(!dbAvailable)("database runtime", () => {
   it("assertAppRole accepts the app role and throws for the owner (superuser)", async () => {
     await expect(assertAppRole(t.app.db)).resolves.toMatchObject({ rolname: "teamboard_app" });
     await expect(assertAppRole(t.owner.db)).rejects.toThrow(/RLS would not apply/);
+  });
+
+  it("the default runner refuses the owner URL and accepts the app URL", async () => {
+    const previous = process.env.DATABASE_URL_APP;
+    try {
+      await closeDb();
+      process.env.DATABASE_URL_APP = t.ownerUrl;
+      await expect(withSystemTx(async () => 1)).rejects.toThrow(/RLS would not apply/);
+      const ctx = unsafeMintOrgContext({ organizationId: "org-a", userId: "u", role: "owner" });
+      await expect(withOrgTx(ctx, async () => 1)).rejects.toThrow(/RLS would not apply/);
+
+      // The failed check is not memoized: a corrected URL works after closeDb().
+      await closeDb();
+      process.env.DATABASE_URL_APP = t.appUrl;
+      await expect(withSystemTx(async () => 1)).resolves.toBe(1);
+    } finally {
+      await closeDb();
+      if (previous === undefined) delete process.env.DATABASE_URL_APP;
+      else process.env.DATABASE_URL_APP = previous;
+    }
   });
 
   describe("assertAppRole rejects non-superuser roles that RLS would not bind", () => {

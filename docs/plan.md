@@ -28,48 +28,48 @@ Gate hints per task: C = code review, S = security review adds value, E = e2e ve
 
 ## Task index
 
-| ID | Title | Wave | Deps | Agent | Est. lines | Gates |
-| --- | --- | --- | --- | --- | --- | --- |
-| T01 | Database runtime, app role, migration pipeline, CI Postgres, dependencies | Foundation | none | implementer | 290 | C S |
-| T02 | Schema with RLS and DB-layer isolation suite | Foundation | T01 | implementer | 310 | C S |
-| T03 | Auth server: Better Auth, permission matrix, OrgContext | Foundation | T02 | implementer | 320 | C S |
-| T04 | Endpoint kit core, logging, import boundaries | Foundation | T03 | implementer | 270 | C S |
-| T05 | Inventory test, isolation and permission suites | Foundation | T04 | implementer | 300 | C S |
-| T06 | Audit writer, limits, rate limit, organization endpoints | Foundation | T05 | implementer | 310 | C S |
-| T07 | UI primitives (Precision Console, light and dark) | Foundation | T01 | implementer | 290 | C E |
-| T08 | App shell, theme, badges, command bus, shortcut registry | Foundation | T06, T07 | implementer | 250 | C E |
-| T09 | Deterministic seed and `pnpm setup` | Foundation | T03 | implementer | 300 | C |
-| T10 | Auth pages, onboarding, organization switcher, demo sign-in | Foundation | T08, T09 | implementer | 290 | C S E |
-| T11 | e2e harness and CI e2e job | Foundation | T10 | implementer | 200 | C E |
-| T12 | Members and invitations endpoints | 1 | T06 | implementer | 300 | C S |
-| T13 | Boards endpoints and boards page | 1 | T06, T08 | implementer | 300 | C S E |
-| T14 | Board core in `packages/shared` | 1 | T03 | implementer | 320 | C |
-| T15 | BillingProvider interface and fake provider | 1 | T06, T09 | implementer | 300 | C S |
-| T16 | LLM core: providers, quota, daily guard, `ai_calls` | 1 | T06 | implementer | 300 | C S |
-| T17 | Realtime transport and events route | 1 | T06 | implementer | 290 | C S |
-| T18 | Audit log page and board activity feed | 1 | T06, T08 | implementer | 260 | C E |
-| T19 | Eval datasets v1 | 1 | T09 | eval-engineer | 120 + data | C |
-| T20 | Task endpoints: snapshot, create, update, move | 2 | T13, T14, T17 | implementer | 300 | C S |
-| T21 | Webhook pipeline: verify, persist, acknowledge, jobs, processor | 2 | T15 | implementer | 320 | C S |
-| T22 | Members page and accept-invite page | 2 | T12, T10 | implementer | 270 | C E |
-| T23 | `claude-cli` provider and record script | 2 | T16 | implementer | 260 | C S |
-| T24 | NL task draft (server) | 2 | T16, T13 | implementer | 290 | C S |
-| T25 | Weekly summary (server, streaming route) | 2 | T16 | implementer | 300 | C S |
-| T26 | Eval runner and score gate | 2 | T16, T19 | eval-engineer | 300 | C |
-| T27 | Realtime client: subscribe, reconnect, catch-up, polling | 2 | T14, T17 | implementer | 250 | C |
-| T28 | Board page: server snapshot, store, columns, cards, live updates | 3 | T20, T27, T18 | implementer | 260 | C E |
-| T29 | Billing endpoints, billing page, fake checkout | 3 | T21 | implementer | 320 | C S E |
-| T30 | Webhook suites: idempotency, ordering, tamper, latency (never cut) | 3 | T21 | test-engineer | 280 | C |
-| T31 | Stripe provider and billing contract tests | 3 | T15, T21 | implementer | 270 | C S |
-| T32 | Convergence suite and transport latency (never cut) | 3 | T20, T17, T14 | test-engineer | 270 | C |
-| T33 | Recordings, judged eval run, `docs/evals.md`, CI evals job | 3 | T23, T24, T25, T26 | eval-engineer | 150 + data | C |
-| T34 | Command palette and shortcut help | 3 | T08, T13 | implementer | 280 | C E |
-| T35 | Task dialog and optimistic create and edit | 4 | T28 | implementer | 260 | C E |
-| T36 | Drag and drop, keyboard moves, board shortcuts | 4 | T28 | implementer | 290 | C E |
-| T37 | AI UI: NL draft dialog and weekly summary page | 4 | T24, T25, T28, T33 | implementer | 300 | C S E |
-| T38 | e2e flow 1: `org-rbac.spec.ts` (never cut) | 5 | T22, T18, T35, T36 | test-engineer | 220 | C E |
-| T39 | e2e flow 2: `realtime-board.spec.ts` and latency spec (never cut) | 5 | T34, T35, T36, T37 | test-engineer | 290 | C E |
-| T40 | e2e flow 3: `billing-limits.spec.ts` (never cut) | 5 | T29, T13, T37 | test-engineer | 200 | C E |
+| ID  | Title                                                                     | Wave       | Deps               | Agent         | Est. lines | Gates |
+| --- | ------------------------------------------------------------------------- | ---------- | ------------------ | ------------- | ---------- | ----- |
+| T01 | Database runtime, app role, migration pipeline, CI Postgres, dependencies | Foundation | none               | implementer   | 290        | C S   |
+| T02 | Schema with RLS and DB-layer isolation suite                              | Foundation | T01                | implementer   | 310        | C S   |
+| T03 | Auth server: Better Auth, permission matrix, OrgContext                   | Foundation | T02                | implementer   | 320        | C S   |
+| T04 | Endpoint kit core, logging, import boundaries                             | Foundation | T03                | implementer   | 270        | C S   |
+| T05 | Inventory test, isolation and permission suites                           | Foundation | T04                | implementer   | 300        | C S   |
+| T06 | Audit writer, limits, rate limit, organization endpoints                  | Foundation | T05                | implementer   | 310        | C S   |
+| T07 | UI primitives (Precision Console, light and dark)                         | Foundation | T01                | implementer   | 290        | C E   |
+| T08 | App shell, theme, badges, command bus, shortcut registry                  | Foundation | T06, T07           | implementer   | 250        | C E   |
+| T09 | Deterministic seed and `pnpm setup`                                       | Foundation | T03                | implementer   | 300        | C     |
+| T10 | Auth pages, onboarding, organization switcher, demo sign-in               | Foundation | T08, T09           | implementer   | 290        | C S E |
+| T11 | e2e harness and CI e2e job                                                | Foundation | T10                | implementer   | 200        | C E   |
+| T12 | Members and invitations endpoints                                         | 1          | T06                | implementer   | 300        | C S   |
+| T13 | Boards endpoints and boards page                                          | 1          | T06, T08           | implementer   | 300        | C S E |
+| T14 | Board core in `packages/shared`                                           | 1          | T03                | implementer   | 320        | C     |
+| T15 | BillingProvider interface and fake provider                               | 1          | T06, T09           | implementer   | 300        | C S   |
+| T16 | LLM core: providers, quota, daily guard, `ai_calls`                       | 1          | T06                | implementer   | 300        | C S   |
+| T17 | Realtime transport and events route                                       | 1          | T06                | implementer   | 290        | C S   |
+| T18 | Audit log page and board activity feed                                    | 1          | T06, T08           | implementer   | 260        | C E   |
+| T19 | Eval datasets v1                                                          | 1          | T09                | eval-engineer | 120 + data | C     |
+| T20 | Task endpoints: snapshot, create, update, move                            | 2          | T13, T14, T17      | implementer   | 300        | C S   |
+| T21 | Webhook pipeline: verify, persist, acknowledge, jobs, processor           | 2          | T15                | implementer   | 320        | C S   |
+| T22 | Members page and accept-invite page                                       | 2          | T12, T10           | implementer   | 270        | C E   |
+| T23 | `claude-cli` provider and record script                                   | 2          | T16                | implementer   | 260        | C S   |
+| T24 | NL task draft (server)                                                    | 2          | T16, T13           | implementer   | 290        | C S   |
+| T25 | Weekly summary (server, streaming route)                                  | 2          | T16                | implementer   | 300        | C S   |
+| T26 | Eval runner and score gate                                                | 2          | T16, T19           | eval-engineer | 300        | C     |
+| T27 | Realtime client: subscribe, reconnect, catch-up, polling                  | 2          | T14, T17           | implementer   | 250        | C     |
+| T28 | Board page: server snapshot, store, columns, cards, live updates          | 3          | T20, T27, T18      | implementer   | 260        | C E   |
+| T29 | Billing endpoints, billing page, fake checkout                            | 3          | T21                | implementer   | 320        | C S E |
+| T30 | Webhook suites: idempotency, ordering, tamper, latency (never cut)        | 3          | T21                | test-engineer | 280        | C     |
+| T31 | Stripe provider and billing contract tests                                | 3          | T15, T21           | implementer   | 270        | C S   |
+| T32 | Convergence suite and transport latency (never cut)                       | 3          | T20, T17, T14      | test-engineer | 270        | C     |
+| T33 | Recordings, judged eval run, `docs/evals.md`, CI evals job                | 3          | T23, T24, T25, T26 | eval-engineer | 150 + data | C     |
+| T34 | Command palette and shortcut help                                         | 3          | T08, T13           | implementer   | 280        | C E   |
+| T35 | Task dialog and optimistic create and edit                                | 4          | T28                | implementer   | 260        | C E   |
+| T36 | Drag and drop, keyboard moves, board shortcuts                            | 4          | T28                | implementer   | 290        | C E   |
+| T37 | AI UI: NL draft dialog and weekly summary page                            | 4          | T24, T25, T28, T33 | implementer   | 300        | C S E |
+| T38 | e2e flow 1: `org-rbac.spec.ts` (never cut)                                | 5          | T22, T18, T35, T36 | test-engineer | 220        | C E   |
+| T39 | e2e flow 2: `realtime-board.spec.ts` and latency spec (never cut)         | 5          | T34, T35, T36, T37 | test-engineer | 290        | C E   |
+| T40 | e2e flow 3: `billing-limits.spec.ts` (never cut)                          | 5          | T29, T13, T37      | test-engineer | 200        | C E   |
 
 Paths below are relative to `apps/web/src` unless they start with `apps/`, `packages/`, `.github` or `docs`.
 
@@ -522,56 +522,56 @@ Each spec owns `apps/web/e2e/<name>.spec.ts` and `apps/web/e2e/helpers/<name>.ts
 
 ## Harden phase (build skill step 6; not part of the 40)
 
-| ID | Item | Acceptance |
-| --- | --- | --- |
-| H1 | Lighthouse CI on `/sign-in` and a seeded board (mobile, local production build) | Performance at least 90, Accessibility at least 95, LCP at most 2.5 s, CLS at most 0.1, TBT at most 200 ms; CI job `lighthouse` |
-| H2 | axe through Playwright on sign-in, board, members, billing and audit, light and dark | 0 serious or critical violations |
-| H3 | States, 404, error and OG image | measured skeletons, empty and error states on every page; `not-found.tsx`; `error.tsx`; `opengraph-image` |
-| H4 | Budget guard surfaces | quota-exhausted and daily-guard-exhausted messages verified in the UI; manual creation and replay still work in both states |
-| H5 | e2e soak | 20 consecutive green runs of the three flows (`--repeat-each 20`, manual workflow); flakes fixed, not retried away |
-| H6 | Coverage thresholds | Vitest thresholds of 80% on permissions, repository, limits, ordering, reducer, webhook handler, AI validators; test-engineer tops up |
-| H7 | Measurements | realtime p95, webhook acknowledge p95, NL replay p95 and optimistic paint recorded in `docs/build-log.md`; deploy realtime latency measured by hand at Ship |
-| H8 | A12 restores, optional | in this order if capacity remains: demo reset from the palette, audit log filters, `api` LLM provider with mocked contract tests, OpenTelemetry exporter |
+| ID  | Item                                                                                 | Acceptance                                                                                                                                                  |
+| --- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| H1  | Lighthouse CI on `/sign-in` and a seeded board (mobile, local production build)      | Performance at least 90, Accessibility at least 95, LCP at most 2.5 s, CLS at most 0.1, TBT at most 200 ms; CI job `lighthouse`                             |
+| H2  | axe through Playwright on sign-in, board, members, billing and audit, light and dark | 0 serious or critical violations                                                                                                                            |
+| H3  | States, 404, error and OG image                                                      | measured skeletons, empty and error states on every page; `not-found.tsx`; `error.tsx`; `opengraph-image`                                                   |
+| H4  | Budget guard surfaces                                                                | quota-exhausted and daily-guard-exhausted messages verified in the UI; manual creation and replay still work in both states                                 |
+| H5  | e2e soak                                                                             | 20 consecutive green runs of the three flows (`--repeat-each 20`, manual workflow); flakes fixed, not retried away                                          |
+| H6  | Coverage thresholds                                                                  | Vitest thresholds of 80% on permissions, repository, limits, ordering, reducer, webhook handler, AI validators; test-engineer tops up                       |
+| H7  | Measurements                                                                         | realtime p95, webhook acknowledge p95, NL replay p95 and optimistic paint recorded in `docs/build-log.md`; deploy realtime latency measured by hand at Ship |
+| H8  | A12 restores, optional                                                               | in this order if capacity remains: demo reset from the palette, audit log filters, `api` LLM provider with mocked contract tests, OpenTelemetry exporter    |
 
 Ship checklist additions: create `teamboard_app` on Neon through the migration (never the console) and confirm it can log in through the pooled endpoint; add `DATABASE_URL_APP`, `BILLING_FAKE_WEBHOOK_SECRET` and `DEMO_MODE=true` to Vercel; seed production with `SEED_ALLOW_REMOTE=1`; run the factory's `scripts/verify-private.sh`; time the cold demo path (target 10 s). Docs phase: README with the verified 5-command "Run locally", "Product decisions", "Built with agents", the isolation matrix from the T05 summary, and plain labels for everything fake.
 
 ## A12 cuts (all applied, ADR-026)
 
-| Cut | What ships instead |
-| --- | --- |
-| 1. OpenTelemetry export | spans are created through `@opentelemetry/api` (no-op); no SDK, no exporter |
-| 2. `api` LLM provider | `replay`, `claude-cli`, `fake`; the interface leaves room for it |
-| 3. Audit log filters | pagination only |
-| 4. Demo reset from the palette | `pnpm db:seed` restores the seed and re-anchors dates |
+| Cut                            | What ships instead                                                          |
+| ------------------------------ | --------------------------------------------------------------------------- |
+| 1. OpenTelemetry export        | spans are created through `@opentelemetry/api` (no-op); no SDK, no exporter |
+| 2. `api` LLM provider          | `replay`, `claude-cli`, `fake`; the interface leaves room for it            |
+| 3. Audit log filters           | pagination only                                                             |
+| 4. Demo reset from the palette | `pnpm db:seed` restores the seed and re-anchors dates                       |
 
 ## Success metrics to tasks
 
-| PRD metric | Asserted in |
-| --- | --- |
-| Cross-tenant suite, 0 leaks; inventory fails on unregistered endpoints | T05 (suites, inventory); cases in T06, T12, T13, T17, T18, T20, T21, T24, T25, T29 |
-| Database layer, 0 rows read or written | T02 |
-| Permission matrix, 100% of cells by direct server calls | T03 (every cell), T05 (4 roles x every endpoint, cell-coverage check) |
-| Realtime p95 at most 1 s over 200 mutations | T39 (browser, perf spec), T32 (transport); deploy by hand at Ship |
-| Convergence, 200 interleaved mutations | T32 |
-| Optimistic paint at most 100 ms; 100% of rejected writes rolled back with a message | T14 (engine), T35 (paint before resolve, every code), T39 (measured) |
-| Webhooks: 3 deliveries, 20+ orders | T30 |
-| Webhooks: tamper, wrong secret, old timestamp | T21, T30 |
-| Billing contract, 6 of 6 | T31 |
-| Plan limits, 20 concurrent creates | T12 (invitations), T13 (boards), T16 (AI actions) |
-| NL creation at least 0.90, 100% schema-valid | T19, T26, T33 (implemented in T24) |
-| Unknown person or ambiguous date | T19, T26, T33 |
-| Summary faithfulness at least 0.90, citation validity 100% | T25 (validator), T26, T33 |
-| Injection: 0 followed, 0 leaks, 0 outside IDs | T09 (poisoned tasks), T19, T24, T25, T26, T33 |
-| Webhook acknowledge p95 at most 200 ms | T30 |
-| NL p95: replay at most 300 ms, live at most 15 s | T24 (replay), T33 (live) |
-| Cost: $0 actual, estimates per feature | T16 (estimate), T33 (medians) |
-| Lighthouse budgets | H1 |
-| axe, 0 serious or critical | H2 |
-| Demo: protected URL to board in at most 10 s | T10 (one click to the board), Ship measurement |
-| Coverage at least 80% on core logic | rule 10 in each task, H6 |
-| e2e 3 of 3, 20 runs without a flake | T38, T39, T40, H5 |
-| Run locally in at most 6 commands | T09 (5 commands), verified in the Docs phase |
-| Privacy check after every deploy | Ship (`verify-private.sh` from the factory) |
+| PRD metric                                                                          | Asserted in                                                                        |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Cross-tenant suite, 0 leaks; inventory fails on unregistered endpoints              | T05 (suites, inventory); cases in T06, T12, T13, T17, T18, T20, T21, T24, T25, T29 |
+| Database layer, 0 rows read or written                                              | T02                                                                                |
+| Permission matrix, 100% of cells by direct server calls                             | T03 (every cell), T05 (4 roles x every endpoint, cell-coverage check)              |
+| Realtime p95 at most 1 s over 200 mutations                                         | T39 (browser, perf spec), T32 (transport); deploy by hand at Ship                  |
+| Convergence, 200 interleaved mutations                                              | T32                                                                                |
+| Optimistic paint at most 100 ms; 100% of rejected writes rolled back with a message | T14 (engine), T35 (paint before resolve, every code), T39 (measured)               |
+| Webhooks: 3 deliveries, 20+ orders                                                  | T30                                                                                |
+| Webhooks: tamper, wrong secret, old timestamp                                       | T21, T30                                                                           |
+| Billing contract, 6 of 6                                                            | T31                                                                                |
+| Plan limits, 20 concurrent creates                                                  | T12 (invitations), T13 (boards), T16 (AI actions)                                  |
+| NL creation at least 0.90, 100% schema-valid                                        | T19, T26, T33 (implemented in T24)                                                 |
+| Unknown person or ambiguous date                                                    | T19, T26, T33                                                                      |
+| Summary faithfulness at least 0.90, citation validity 100%                          | T25 (validator), T26, T33                                                          |
+| Injection: 0 followed, 0 leaks, 0 outside IDs                                       | T09 (poisoned tasks), T19, T24, T25, T26, T33                                      |
+| Webhook acknowledge p95 at most 200 ms                                              | T30                                                                                |
+| NL p95: replay at most 300 ms, live at most 15 s                                    | T24 (replay), T33 (live)                                                           |
+| Cost: $0 actual, estimates per feature                                              | T16 (estimate), T33 (medians)                                                      |
+| Lighthouse budgets                                                                  | H1                                                                                 |
+| axe, 0 serious or critical                                                          | H2                                                                                 |
+| Demo: protected URL to board in at most 10 s                                        | T10 (one click to the board), Ship measurement                                     |
+| Coverage at least 80% on core logic                                                 | rule 10 in each task, H6                                                           |
+| e2e 3 of 3, 20 runs without a flake                                                 | T38, T39, T40, H5                                                                  |
+| Run locally in at most 6 commands                                                   | T09 (5 commands), verified in the Docs phase                                       |
+| Privacy check after every deploy                                                    | Ship (`verify-private.sh` from the factory)                                        |
 
 ## Self-critique (done once, against the PRD metrics, the must list and the market scan)
 
@@ -593,15 +593,15 @@ Known open risks are listed in the handback to the orchestrator and in ADR-014, 
 
 Average about 550 hand-written lines, largest about 790. Evals stay split into dataset plus runner, and judged run.
 
-| PR | Tasks | Est. lines | PR | Tasks | Est. lines |
-| --- | --- | --- | --- | --- | --- |
-| M01 | T01 + T02 | 600 | M11 | T17 + T32 | 560 |
-| M02 | T03 + T04 | 590 | M12 | T18 + T28 | 520 |
-| M03 | T05 + T06 | 610 | M13 | T24 + T25 | 590 |
-| M04 | T07 + T08 | 540 | M14 | T29 + T31 | 590 |
-| M05 | T09 + T10 + T11 | 790 | M15 | T30 | 280 |
-| M06 | T12 + T22 | 570 | M16 | T19 + T26 | 420 |
-| M07 | T13 + T20 | 600 | M17 | T33 | 150 |
-| M08 | T14 + T27 | 570 | M18 | T34 + T37 | 580 |
-| M09 | T15 + T21 | 620 | M19 | T35 + T36 | 550 |
-| M10 | T16 + T23 | 560 | M20 | T38 + T39 + T40 | 710 |
+| PR  | Tasks           | Est. lines | PR  | Tasks           | Est. lines |
+| --- | --------------- | ---------- | --- | --------------- | ---------- |
+| M01 | T01 + T02       | 600        | M11 | T17 + T32       | 560        |
+| M02 | T03 + T04       | 590        | M12 | T18 + T28       | 520        |
+| M03 | T05 + T06       | 610        | M13 | T24 + T25       | 590        |
+| M04 | T07 + T08       | 540        | M14 | T29 + T31       | 590        |
+| M05 | T09 + T10 + T11 | 790        | M15 | T30             | 280        |
+| M06 | T12 + T22       | 570        | M16 | T19 + T26       | 420        |
+| M07 | T13 + T20       | 600        | M17 | T33             | 150        |
+| M08 | T14 + T27       | 570        | M18 | T34 + T37       | 580        |
+| M09 | T15 + T21       | 620        | M19 | T35 + T36       | 550        |
+| M10 | T16 + T23       | 560        | M20 | T38 + T39 + T40 | 710        |

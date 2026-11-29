@@ -1,10 +1,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { sql } from "drizzle-orm";
-import { getDb, type Db } from "./client";
+import type { OrgContext } from "@/server/auth/org-context";
+import { ensureAppRole, getDb, type Db } from "./client";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-/** Minimal tenant context; derived from the session on the server, never from client input. */
-export type OrgContext = { organizationId: string };
+/**
+ * What a transaction needs from a tenant context. The branded `OrgContext` of
+ * `server/auth/org-context` (derived from the session, never from client input) satisfies it.
+ */
+export type TxContext = { organizationId: string; userId?: string };
 
 const storage = new AsyncLocalStorage<Tx>();
 
@@ -15,8 +19,13 @@ export function currentTx(): Tx {
   return tx;
 }
 
+/** The surrounding transaction, or undefined outside `withOrgTx` / `withSystemTx`. */
+export function tryCurrentTx(): Tx | undefined {
+  return storage.getStore();
+}
+
 export type TxRunner = {
-  withOrgTx<T>(ctx: OrgContext, fn: (tx: Tx) => Promise<T>): Promise<T>;
+  withOrgTx<T>(ctx: TxContext, fn: (tx: Tx) => Promise<T>): Promise<T>;
   withSystemTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
 };
 
@@ -27,7 +36,9 @@ export function createTxRunner(getHandle: () => Db): TxRunner {
       getHandle().transaction(async (tx) => {
         if (!ctx.organizationId) throw new Error("withOrgTx requires an organizationId");
         // is_local = true: transaction-scoped, as PgBouncer transaction pooling requires.
-        await tx.execute(sql`select set_config('app.org_id', ${ctx.organizationId}, true)`);
+        await tx.execute(
+          sql`select set_config('app.org_id', ${ctx.organizationId}, true), set_config('app.user_id', ${ctx.userId ?? ""}, true)`,
+        );
         return storage.run(tx, () => fn(tx));
       }),
     withSystemTx: (fn) => getHandle().transaction((tx) => storage.run(tx, () => fn(tx))),
@@ -35,5 +46,14 @@ export function createTxRunner(getHandle: () => Db): TxRunner {
 }
 
 const runner = createTxRunner(getDb);
-export const withOrgTx = runner.withOrgTx;
-export const withSystemTx = runner.withSystemTx;
+
+/** Runtime entry point: the branded `OrgContext` only, after the app-role check (ADR-015). */
+export async function withOrgTx<T>(ctx: OrgContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  await ensureAppRole();
+  return runner.withOrgTx(ctx, fn);
+}
+
+export async function withSystemTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  await ensureAppRole();
+  return runner.withSystemTx(fn);
+}

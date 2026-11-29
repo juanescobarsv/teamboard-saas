@@ -5,6 +5,9 @@ let template: string | undefined;
 
 export async function setup(): Promise<void> {
   loadRootEnv();
+  // Tests must never see the Neon URLs that .env carries; workers inherit this environment.
+  delete process.env.DATABASE_URL;
+  delete process.env.DATABASE_URL_APP;
   const testUrl = process.env.DATABASE_URL_TEST;
   if (!testUrl) {
     if (process.env.CI) throw new Error("DATABASE_URL_TEST is required in CI");

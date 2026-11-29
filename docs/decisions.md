@@ -176,3 +176,10 @@ Cost: about 550 hand-written lines per PR instead of 300. Implementers push WIP 
 `@better-auth/cli` is not installable here (the registry returns 403), so `apps/web/src/db/schema/auth.ts` is hand-written instead of generated, which deviates from architecture section 7.
 The test `db/__tests__/auth-schema-drift.test.ts` builds `createAuth` and compares the table and column names, and NOT NULL for required fields, with `(await auth.$context).tables`.
 Because the schema freezes after T02 (ADR-028), any Better Auth upgrade or option change that alters its tables fails this test instead of surfacing as a runtime error in T03.
+
+## ADR-031 Endpoint kit details settled in M02 (2026-11-29)
+
+ADR-014's transaction-bound adapter works in better-auth 1.7.28: a Proxy over the Drizzle handle resolves each property access to the AsyncLocalStorage transaction, and `createInvitation` inside `withOrgTx` rolls back with it (the ADR-014 fallback is not needed).
+The pipeline follows plan T04 (session, membership, Zod, `can()`, transaction); handlers are `(ctx, tx, input, meta)`; `user` access runs in `withSystemTx`, `public` runs with no transaction.
+The registry rejects duplicate IDs except under `next dev`, where hot reload re-evaluates modules. Cross-origin is judged only when an `Origin` header is present (browsers always send it on cross-site writes).
+Cost: the auth HTTP route is not yet a registered `defineRoute`; T05 converts it together with health.

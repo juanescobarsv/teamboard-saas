@@ -8,7 +8,11 @@ export default defineConfig({
   plugins: [react()],
   resolve: { alias },
   test: {
-    coverage: { provider: "v8", include: ["src/lib/**", "src/server/**", "src/db/**"], exclude: ["**/*.test.ts", "drizzle/**"] },
+    coverage: {
+      provider: "v8",
+      include: ["src/lib/**", "src/server/**", "src/db/**"],
+      exclude: ["**/*.test.ts", "drizzle/**"],
+    },
     projects: [
       {
         extends: true,

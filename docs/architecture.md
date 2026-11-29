@@ -105,7 +105,7 @@ Details that implementers must keep:
 - The first statement of every org transaction is `select set_config('app.org_id', $1, true), set_config('app.user_id', $2, true)`. The third argument makes it transaction-local, which is the only form that is safe behind PgBouncer transaction pooling.
 - `app_org()` is `nullif(current_setting('app.org_id', true), '')`. A custom setting that was set once reads as an empty string in later transactions on the same connection, so the `nullif` is required.
 - The permission check runs on the caller's role in the caller's own organization before any ID is looked up, so a 403 never depends on whether a foreign ID exists.
-- Non-GET route handlers require a same-origin `Origin` header, except the webhook, which is authenticated by signature.
+- Non-GET route handlers reject a present cross-origin `Origin` header (ADR-031: judged only when the header is present; browsers always send it on cross-site writes), except the webhook, which is authenticated by signature.
 - The transaction is also bound to AsyncLocalStorage. Better Auth's Drizzle adapter receives a proxy that resolves to the bound transaction, so `auth.api.createInvitation` and similar calls commit or roll back with our audit row (ADR-014).
 
 ### 3b. Board mutation to other sessions
@@ -218,43 +218,43 @@ IDs are `text` (Better Auth IDs are text; ours are server-generated UUIDs). Ever
 
 ### Auth tables (`schema/auth.ts`, generated for Better Auth; no RLS; read and written only through `server/auth`)
 
-| Table | Key columns and constraints |
-| --- | --- |
-| `user` | `id` pk, `email` unique, `name`, `email_verified`, timestamps |
-| `session` | `id` pk, `user_id` fk, `token` unique, `expires_at`, `active_organization_id` |
-| `account` | `id` pk, `user_id` fk, `provider_id`, `password` (hash; absent for seeded users) |
-| `verification` | Better Auth internal |
-| `organization` | `id` pk, `name`, `slug` unique, `created_at` |
-| `member` | `id` pk, `organization_id` fk, `user_id` fk, `role`, unique (`organization_id`, `user_id`) |
-| `invitation` | `id` pk, `organization_id` fk, `email`, `role`, `status`, `expires_at` (48 h), `inviter_id` |
-| `rate_limit` | Better Auth limiter storage (`key`, `count`, `last_request`) |
+| Table          | Key columns and constraints                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| `user`         | `id` pk, `email` unique, `name`, `email_verified`, timestamps                               |
+| `session`      | `id` pk, `user_id` fk, `token` unique, `expires_at`, `active_organization_id`               |
+| `account`      | `id` pk, `user_id` fk, `provider_id`, `password` (hash; absent for seeded users)            |
+| `verification` | Better Auth internal                                                                        |
+| `organization` | `id` pk, `name`, `slug` unique, `created_at`                                                |
+| `member`       | `id` pk, `organization_id` fk, `user_id` fk, `role`, unique (`organization_id`, `user_id`)  |
+| `invitation`   | `id` pk, `organization_id` fk, `email`, `role`, `status`, `expires_at` (48 h), `inviter_id` |
+| `rate_limit`   | Better Auth limiter storage (`key`, `count`, `last_request`)                                |
 
 ### Tenant tables (`schema/tenant.ts`; listed in `TENANT_TABLES`)
 
 All have `organization_id text not null references organization(id) on delete cascade`, RLS enabled, and one policy `tenant_isolation for all using (organization_id = app_org()) with check (organization_id = app_org())`. Parent references are composite `(organization_id, <parent>_id)` so a cross-tenant reference cannot be stored.
 
-| Table | Key columns and constraints |
-| --- | --- |
-| `boards` | `id` pk, `name`, `last_seq bigint default 0`, `task_counter int default 0`, `archived_at`, `created_by`; unique (`organization_id`, `id`) |
-| `board_columns` | `id` pk, `board_id`, `name`, `position text collate "C"`, `is_done boolean`; fk (`organization_id`, `board_id`) |
-| `tasks` | `id` pk, `board_id`, `column_id`, `number int`, `title`, `description`, `assignee_id`, `priority` (`low`, `medium`, `high`, `urgent`), `due_date date`, `position text collate "C"`, `version int default 1`, `completed_at`, `created_by`, timestamps; unique (`board_id`, `number`); index (`board_id`, `column_id`, `position`) |
-| `board_events` | `id` pk, `board_id`, `seq bigint`, `type`, `payload jsonb`, `task_id`, `actor_id`, `mutation_id`, `created_at`; unique (`board_id`, `seq`); unique (`board_id`, `mutation_id`); app role: INSERT and SELECT only |
-| `audit_events` | `id` pk, `actor_type` (`user`, `system`), `actor_id`, `action`, `target_type`, `target_id`, `board_id` nullable, `summary jsonb`, `request_id`, `created_at`; index (`organization_id`, `created_at desc`, `id`); app role: INSERT and SELECT only |
-| `email_outbox` | `id` pk, `kind`, `to_email`, `payload jsonb`, `invitation_id`, `created_at`, `sent_at` (always null) |
-| `billing_customers` | `organization_id` pk, `provider`, `customer_id`; unique (`provider`, `customer_id`) |
-| `subscriptions` | `organization_id` pk, `provider`, `subscription_id`, `status`, `plan` (`free`, `pro`), `cancel_at_period_end`, `current_period_end`, `last_event_id`, `updated_at`; also the lock row for count limits |
-| `usage_counters` | pk (`organization_id`, `metric`, `period_start`), `count int`; metric `ai_actions`, period = UTC month |
-| `webhook_events` | `id` pk (provider event ID, global), `provider`, `type`, `payload jsonb`, `status` (`received`, `processed`, `failed`), `attempts`, `delivery_count`, `last_error`, `received_at`, `processed_at`, `last_delivery_at` |
-| `ai_calls` | `id` pk, `user_id`, `feature`, `provider`, `model`, `input_tokens`, `output_tokens`, `latency_ms`, `cost_estimate_usd numeric(10,6)`, `status`, `request_id`, `created_at` |
+| Table               | Key columns and constraints                                                                                                                                                                                                                                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `boards`            | `id` pk, `name`, `last_seq bigint default 0`, `task_counter int default 0`, `archived_at`, `created_by`; unique (`organization_id`, `id`)                                                                                                                                                                                          |
+| `board_columns`     | `id` pk, `board_id`, `name`, `position text collate "C"`, `is_done boolean`; fk (`organization_id`, `board_id`)                                                                                                                                                                                                                    |
+| `tasks`             | `id` pk, `board_id`, `column_id`, `number int`, `title`, `description`, `assignee_id`, `priority` (`low`, `medium`, `high`, `urgent`), `due_date date`, `position text collate "C"`, `version int default 1`, `completed_at`, `created_by`, timestamps; unique (`board_id`, `number`); index (`board_id`, `column_id`, `position`) |
+| `board_events`      | `id` pk, `board_id`, `seq bigint`, `type`, `payload jsonb`, `task_id`, `actor_id`, `mutation_id`, `created_at`; unique (`board_id`, `seq`); unique (`board_id`, `mutation_id`); app role: INSERT and SELECT only                                                                                                                   |
+| `audit_events`      | `id` pk, `actor_type` (`user`, `system`), `actor_id`, `action`, `target_type`, `target_id`, `board_id` nullable, `summary jsonb`, `request_id`, `created_at`; index (`organization_id`, `created_at desc`, `id`); app role: INSERT and SELECT only                                                                                 |
+| `email_outbox`      | `id` pk, `kind`, `to_email`, `payload jsonb`, `invitation_id`, `created_at`, `sent_at` (always null)                                                                                                                                                                                                                               |
+| `billing_customers` | `organization_id` pk, `provider`, `customer_id`; unique (`provider`, `customer_id`)                                                                                                                                                                                                                                                |
+| `subscriptions`     | `organization_id` pk, `provider`, `subscription_id`, `status`, `plan` (`free`, `pro`), `cancel_at_period_end`, `current_period_end`, `last_event_id`, `updated_at`; also the lock row for count limits                                                                                                                             |
+| `usage_counters`    | pk (`organization_id`, `metric`, `period_start`), `count int`; metric `ai_actions`, period = UTC month                                                                                                                                                                                                                             |
+| `webhook_events`    | `id` pk (provider event ID, global), `provider`, `type`, `payload jsonb`, `status` (`received`, `processed`, `failed`), `attempts`, `delivery_count`, `last_error`, `received_at`, `processed_at`, `last_delivery_at`                                                                                                              |
+| `ai_calls`          | `id` pk, `user_id`, `feature`, `provider`, `model`, `input_tokens`, `output_tokens`, `latency_ms`, `cost_estimate_usd numeric(10,6)`, `status`, `request_id`, `created_at`                                                                                                                                                         |
 
 ### System tables (`schema/system.ts`; no organization policy; importable only from `server/billing`, `server/ai/budget.ts`, `server/kit/rate-limit.ts`)
 
-| Table | Key columns and constraints |
-| --- | --- |
-| `jobs` | `id` pk, `kind`, `organization_id`, `ref_id`, `status` (`queued`, `running`, `done`, `failed`), `attempts`, `max_attempts default 5`, `run_after`, `locked_at`, `last_error`; unique (`kind`, `ref_id`); index (`status`, `run_after`). Holds IDs only, no tenant content |
-| `llm_daily_usage` | pk (`day`, `bucket`), `count int` (replaces the scaffold's `daily_budget`) |
-| `rate_limits` | `key` pk, `window_start`, `count` |
-| `fake_billing_objects` | `id` pk, `kind` (`customer`, `checkout_session`, `subscription`, `invoice`, `event`), `data jsonb`, timestamps. The fake provider's remote state, standing in for Stripe's servers |
+| Table                  | Key columns and constraints                                                                                                                                                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jobs`                 | `id` pk, `kind`, `organization_id`, `ref_id`, `status` (`queued`, `running`, `done`, `failed`), `attempts`, `max_attempts default 5`, `run_after`, `locked_at`, `last_error`; unique (`kind`, `ref_id`); index (`status`, `run_after`). Holds IDs only, no tenant content |
+| `llm_daily_usage`      | pk (`day`, `bucket`), `count int` (replaces the scaffold's `daily_budget`)                                                                                                                                                                                                |
+| `rate_limits`          | `key` pk, `window_start`, `count`                                                                                                                                                                                                                                         |
+| `fake_billing_objects` | `id` pk, `kind` (`customer`, `checkout_session`, `subscription`, `invoice`, `event`), `data jsonb`, timestamps. The fake provider's remote state, standing in for Stripe's servers                                                                                        |
 
 ### Database objects outside Drizzle tables (custom SQL migrations)
 
@@ -307,24 +307,24 @@ packages/shared/src/       permissions.ts, roles.ts, errors.ts, plan-limits.ts, 
 
 Import boundaries (ESLint `no-restricted-imports`, checked again by the inventory test):
 
-| From | May not import |
-| --- | --- |
-| `src/app/**`, `src/components/**` | `@/db/**`, `@/server/repo/**`, `@/server/kit/system-context` (pages call endpoints only) |
-| everything except `src/server/auth/**`, `src/db/seed/**` | `@/db/schema/auth` |
-| everything except `server/billing/**`, `server/ai/budget.ts`, `server/kit/rate-limit.ts`, `src/db/**` | `@/db/schema/system` |
-| everything except `server/billing/processor.ts`, `server/endpoints/{org,members}.ts`, `src/db/seed/**` | `systemOrgContext` |
-| runtime code | `DATABASE_URL` (owner); only `scripts/**` and `src/db/migrate.ts` read it |
+| From                                                                                                   | May not import                                                                           |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `src/app/**`, `src/components/**`                                                                      | `@/db/**`, `@/server/repo/**`, `@/server/kit/system-context` (pages call endpoints only) |
+| everything except `src/server/auth/**`, `src/db/seed/**`                                               | `@/db/schema/auth`                                                                       |
+| everything except `server/billing/**`, `server/ai/budget.ts`, `server/kit/rate-limit.ts`, `src/db/**`  | `@/db/schema/system`                                                                     |
+| everything except `server/billing/processor.ts`, `server/endpoints/{org,members}.ts`, `src/db/seed/**` | `systemOrgContext`                                                                       |
+| runtime code                                                                                           | `DATABASE_URL` (owner); only `scripts/**` and `src/db/migrate.ts` read it                |
 
 ## 6. Endpoint kit and inventory (ADR-025)
 
 ```ts
 type Access =
   | { kind: "org"; permission: [Resource, Action] } // session + membership + matrix, runs in withOrgTx
-  | { kind: "user" }                                // session only: create org, switch org, accept invitation
+  | { kind: "user" } // session only: create org, switch org, accept invitation
   | { kind: "public"; auth: "signature" | "none" }; // webhook, health, auth handler
 
 defineAction({ id, access, input, handler }); // mutation; exported from src/app/_actions/<group>.ts
-defineQuery({ id, access, input, handler });  // read; awaited from server components
+defineQuery({ id, access, input, handler }); // read; awaited from server components
 defineRoute({ id, method, access, params, handler }); // route.ts re-exports endpoint.handler
 
 interface Endpoint<I, O> {
@@ -335,8 +335,17 @@ interface Endpoint<I, O> {
 }
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: { code: ErrorCode; message: string } };
-type ErrorCode = "unauthenticated" | "not_found" | "forbidden" | "invalid_input" | "stale"
-  | "conflict" | "limit_reached" | "rate_limited" | "replay_miss" | "unavailable";
+type ErrorCode =
+  | "unauthenticated"
+  | "not_found"
+  | "forbidden"
+  | "invalid_input"
+  | "stale"
+  | "conflict"
+  | "limit_reached"
+  | "rate_limited"
+  | "replay_miss"
+  | "unavailable";
 ```
 
 Pipeline order is fixed: session, membership (`OrgContext`), Zod, `can()`, `withOrgTx`, handler. HTTP mapping for route handlers: 401, 404, 403, 400, 409, 409, 403, 429, 404, 503. Pages turn `not_found` and `forbidden` into `notFound()`.
@@ -347,8 +356,13 @@ Case files, one per endpoint group, so parallel tasks never share a file:
 // src/server/endpoints/__cases__/tasks.cases.ts
 export default defineCases("tasks", {
   "tasks.move": {
-    input: (w) => ({ boardId: w.a.board.id, taskId: w.a.tasks[0].id, toColumnId: w.a.columns[1].id,
-                     expectedVersion: 1, mutationId: w.id() }),
+    input: (w) => ({
+      boardId: w.a.board.id,
+      taskId: w.a.tasks[0].id,
+      toColumnId: w.a.columns[1].id,
+      expectedVersion: 1,
+      mutationId: w.id(),
+    }),
     isolation: "not_found", // "empty" for list queries
     // the permission expectation is derived from can(role, ...access.permission)
   },
@@ -366,18 +380,18 @@ export default defineCases("tasks", {
 
 Versions: pinned where ADR-003 decided them; otherwise verify latest stable at install.
 
-| Package | Where | Note |
-| --- | --- | --- |
-| `better-auth` 1.7.x | web | ADR-003; `@better-auth/cli` as a dev dependency for schema generation |
-| `stripe` 23.2.0 | web | ADR-003; used for types, signing and verification even with the fake |
-| `cmdk` 1.1.1 | web | ADR-003; loaded lazily |
-| `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` | web | verify latest stable at install (ADR-021) |
-| `fractional-indexing` | shared | verify latest stable at install |
-| `react-markdown` | web | verify latest stable at install; no raw HTML plugin |
-| `@opentelemetry/api` | web | verify latest stable at install; no SDK |
-| `@vercel/functions` | web | verify at install; pool lifecycle helper if present, otherwise omit |
-| `@axe-core/playwright`, `@lhci/cli` | web dev | Harden phase |
-| `@neondatabase/serverless` | web | removed (ADR-015) |
+| Package                                                    | Where   | Note                                                                  |
+| ---------------------------------------------------------- | ------- | --------------------------------------------------------------------- |
+| `better-auth` 1.7.x                                        | web     | ADR-003; `@better-auth/cli` as a dev dependency for schema generation |
+| `stripe` 23.2.0                                            | web     | ADR-003; used for types, signing and verification even with the fake  |
+| `cmdk` 1.1.1                                               | web     | ADR-003; loaded lazily                                                |
+| `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities` | web     | verify latest stable at install (ADR-021)                             |
+| `fractional-indexing`                                      | shared  | verify latest stable at install                                       |
+| `react-markdown`                                           | web     | verify latest stable at install; no raw HTML plugin                   |
+| `@opentelemetry/api`                                       | web     | verify latest stable at install; no SDK                               |
+| `@vercel/functions`                                        | web     | verify at install; pool lifecycle helper if present, otherwise omit   |
+| `@axe-core/playwright`, `@lhci/cli`                        | web dev | Harden phase                                                          |
+| `@neondatabase/serverless`                                 | web     | removed (ADR-015)                                                     |
 
 Scripts: `setup` (fill blank local secrets in `.env`, migrate, roles, seed), `db:generate`, `db:migrate` (drizzle-orm migrator, not `drizzle-kit migrate`), `db:setup-roles`, `db:seed`, `evals`, `evals:check`, `evals:record`, `measure:realtime`, `test`, `test:e2e`.
 
@@ -385,44 +399,44 @@ Scripts: `setup` (fill blank local secrets in `.env`, migrate, roles, seed), `db
 
 One `.env` at the repo root, loaded by `src/lib/root-env.ts`; validated lazily by `src/lib/env.ts` (Zod). Flags are read on the server at runtime; none is `NEXT_PUBLIC`.
 
-| Variable | Used by | Notes |
-| --- | --- | --- |
-| `DATABASE_URL` | scripts only | owner role: migrations, role setup, seed. Locally it points at Neon (see ADR-028) |
-| `DATABASE_URL_APP` | runtime | `teamboard_app`; required |
-| `DATABASE_URL_TEST` | Vitest, Playwright | owner on local or CI Postgres; non-local hosts are refused |
-| `PG_PORT` | docker compose | per-agent port |
-| `BETTER_AUTH_SECRET` | runtime | generated at setup |
-| `BETTER_AUTH_URL` | runtime | optional on Vercel; falls back to `VERCEL_URL` |
-| `AUTH_RATE_LIMIT_SIGN_IN_MAX`, `INVITE_RATE_LIMIT_MAX` | runtime | defaults 5 per 60 s and 10 per 10 min; raised in e2e |
-| `BILLING_PROVIDER` | runtime | `fake` (default, only value on the deploy) or `stripe` |
-| `BILLING_FAKE_WEBHOOK_SECRET` | runtime | generated at setup; required when the provider is `fake` |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO` | runtime | local only, optional |
-| `AI_PROVIDER` | runtime | `replay` (default), `claude-cli`, `fake` |
-| `CLAUDE_CLI_PATH` | runtime | default `claude`; tests point it at a stub |
-| `DAILY_LLM_CALL_LIMIT`, `EVAL_DAILY_LLM_CALL_LIMIT` | runtime, evals | defaults 200 and 600 |
-| `REALTIME_TRANSPORT`, `REALTIME_POLL_MS`, `REALTIME_STREAM_MAX_MS` | runtime | defaults `pg-tail`, 500, 25000 |
-| `DEMO_MODE` | runtime | `true` only on protected deployments and in e2e |
-| `SEED_REFERENCE_DATE`, `SEED_ALLOW_REMOTE` | seed | pinned in tests and e2e; remote seeding is opt-in |
-| `E2E_PORT` | Playwright | default 3100 |
-| `ANTHROPIC_API_KEY_DEMO`, `OTEL_EXPORTER_OTLP_ENDPOINT` | unused | only if the A12 cuts are restored |
+| Variable                                                           | Used by            | Notes                                                                             |
+| ------------------------------------------------------------------ | ------------------ | --------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                     | scripts only       | owner role: migrations, role setup, seed. Locally it points at Neon (see ADR-028) |
+| `DATABASE_URL_APP`                                                 | runtime            | `teamboard_app`; required                                                         |
+| `DATABASE_URL_TEST`                                                | Vitest, Playwright | owner on local or CI Postgres; non-local hosts are refused                        |
+| `PG_PORT`                                                          | docker compose     | per-agent port                                                                    |
+| `BETTER_AUTH_SECRET`                                               | runtime            | generated at setup                                                                |
+| `BETTER_AUTH_URL`                                                  | runtime            | optional on Vercel; falls back to `VERCEL_URL`                                    |
+| `AUTH_RATE_LIMIT_SIGN_IN_MAX`, `INVITE_RATE_LIMIT_MAX`             | runtime            | defaults 5 per 60 s and 10 per 10 min; raised in e2e                              |
+| `BILLING_PROVIDER`                                                 | runtime            | `fake` (default, only value on the deploy) or `stripe`                            |
+| `BILLING_FAKE_WEBHOOK_SECRET`                                      | runtime            | generated at setup; required when the provider is `fake`                          |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`   | runtime            | local only, optional                                                              |
+| `AI_PROVIDER`                                                      | runtime            | `replay` (default), `claude-cli`, `fake`                                          |
+| `CLAUDE_CLI_PATH`                                                  | runtime            | default `claude`; tests point it at a stub                                        |
+| `DAILY_LLM_CALL_LIMIT`, `EVAL_DAILY_LLM_CALL_LIMIT`                | runtime, evals     | defaults 200 and 600                                                              |
+| `REALTIME_TRANSPORT`, `REALTIME_POLL_MS`, `REALTIME_STREAM_MAX_MS` | runtime            | defaults `pg-tail`, 500, 25000                                                    |
+| `DEMO_MODE`                                                        | runtime            | `true` only on protected deployments and in e2e                                   |
+| `SEED_REFERENCE_DATE`, `SEED_ALLOW_REMOTE`                         | seed               | pinned in tests and e2e; remote seeding is opt-in                                 |
+| `E2E_PORT`                                                         | Playwright         | default 3100                                                                      |
+| `ANTHROPIC_API_KEY_DEMO`, `OTEL_EXPORTER_OTLP_ENDPOINT`            | unused             | only if the A12 cuts are restored                                                 |
 
 ## 9. Testing strategy
 
-| Suite | Where | Proves | Gates CI |
-| --- | --- | --- | --- |
-| Shared unit | `packages/shared/src/**/*.test.ts` | permission matrix (every cell), reducer idempotence, ordering, SyncEngine rollback, plan and billing state mapping | yes |
-| DB catalog and RLS | `apps/web/src/db/__tests__` | table classes, policies, grants, 0 rows read or written without the right context | yes |
-| Inventory, isolation (x2 roles), permissions | `server/endpoints/__suites__` | every endpoint registered, 0 cross-tenant leaks, 4 roles x every endpoint | yes |
-| Limits race | members, boards and AI budget tests | 20 concurrent creates at limit minus one, exactly 1 succeeds | yes |
-| Webhook idempotency, ordering, tamper | `server/billing/__suites__` | 3 deliveries per event, 20+ shuffled orders, 400 on tamper | yes |
-| Billing contract | `server/billing/__suites__/contract.test.ts` | fake payloads vs SDK types and fixtures, 6 of 6 | yes |
-| Convergence | `server/realtime/__suites__` | 2 clients, 200 interleaved mutations, forced disconnects, identical state | yes |
-| AI validators and citation validity | `server/ai/*.test.ts` | allowlist, citation stripping, repair and fallback | yes |
-| Component tests | `src/components/**/*.test.tsx` (jsdom) | role affordances, optimistic paint, rollback messages, sanitized markdown | yes |
-| e2e, 3 flows | `apps/web/e2e` | the three PRD flows with two or three browser contexts | yes (job `e2e`) |
-| Evals check | `apps/web/evals` | committed held-out scores at or above target, dataset hash matches, deterministic scorers on recordings | yes (job `evals`) |
-| Lighthouse, axe | Harden phase | performance and accessibility budgets | yes once added |
-| Live LLM evals | local, `claude-cli` | NL accuracy, faithfulness, injection | no; results are committed |
+| Suite                                        | Where                                        | Proves                                                                                                             | Gates CI                  |
+| -------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| Shared unit                                  | `packages/shared/src/**/*.test.ts`           | permission matrix (every cell), reducer idempotence, ordering, SyncEngine rollback, plan and billing state mapping | yes                       |
+| DB catalog and RLS                           | `apps/web/src/db/__tests__`                  | table classes, policies, grants, 0 rows read or written without the right context                                  | yes                       |
+| Inventory, isolation (x2 roles), permissions | `server/endpoints/__suites__`                | every endpoint registered, 0 cross-tenant leaks, 4 roles x every endpoint                                          | yes                       |
+| Limits race                                  | members, boards and AI budget tests          | 20 concurrent creates at limit minus one, exactly 1 succeeds                                                       | yes                       |
+| Webhook idempotency, ordering, tamper        | `server/billing/__suites__`                  | 3 deliveries per event, 20+ shuffled orders, 400 on tamper                                                         | yes                       |
+| Billing contract                             | `server/billing/__suites__/contract.test.ts` | fake payloads vs SDK types and fixtures, 6 of 6                                                                    | yes                       |
+| Convergence                                  | `server/realtime/__suites__`                 | 2 clients, 200 interleaved mutations, forced disconnects, identical state                                          | yes                       |
+| AI validators and citation validity          | `server/ai/*.test.ts`                        | allowlist, citation stripping, repair and fallback                                                                 | yes                       |
+| Component tests                              | `src/components/**/*.test.tsx` (jsdom)       | role affordances, optimistic paint, rollback messages, sanitized markdown                                          | yes                       |
+| e2e, 3 flows                                 | `apps/web/e2e`                               | the three PRD flows with two or three browser contexts                                                             | yes (job `e2e`)           |
+| Evals check                                  | `apps/web/evals`                             | committed held-out scores at or above target, dataset hash matches, deterministic scorers on recordings            | yes (job `evals`)         |
+| Lighthouse, axe                              | Harden phase                                 | performance and accessibility budgets                                                                              | yes once added            |
+| Live LLM evals                               | local, `claude-cli`                          | NL accuracy, faithfulness, injection                                                                               | no; results are committed |
 
 Wall-clock numbers (realtime p95, webhook acknowledge p95, replay p95, optimistic paint) are measured and reported; CI asserts a generous bound (2 to 3 times the target) so the gate does not flake, and the real number goes to `docs/build-log.md` and the README.
 
@@ -440,19 +454,19 @@ Wall-clock numbers (realtime p95, webhook acknowledge p95, replay p95, optimisti
 
 ## 11. Decision index
 
-| Topic | ADR |
-| --- | --- |
-| Realtime transport, per-board sequence | 012, 013 |
-| Auth, organizations, Better Auth HTTP allowlist, transaction binding | 014 |
-| RLS, driver, pooling, roles, table classes | 015 |
-| Stripe scope, webhook processing, fake delivery | 016, 017, 018 |
-| Demo sign-in | 019 |
-| Plan limits and plan state | 020 |
-| Drag and drop, ordering, client data layer | 021 |
-| Rate limiting | 022 |
-| Evals | 023 |
-| Observability, route handlers | 024 |
-| Endpoint kit and inventory | 025 |
-| Plan size and A12 cuts | 026 |
-| AI guardrails | 027 |
-| Test and seed database safety, frozen files | 028 |
+| Topic                                                                | ADR           |
+| -------------------------------------------------------------------- | ------------- |
+| Realtime transport, per-board sequence                               | 012, 013      |
+| Auth, organizations, Better Auth HTTP allowlist, transaction binding | 014           |
+| RLS, driver, pooling, roles, table classes                           | 015           |
+| Stripe scope, webhook processing, fake delivery                      | 016, 017, 018 |
+| Demo sign-in                                                         | 019           |
+| Plan limits and plan state                                           | 020           |
+| Drag and drop, ordering, client data layer                           | 021           |
+| Rate limiting                                                        | 022           |
+| Evals                                                                | 023           |
+| Observability, route handlers                                        | 024           |
+| Endpoint kit and inventory                                           | 025           |
+| Plan size and A12 cuts                                               | 026           |
+| AI guardrails                                                        | 027           |
+| Test and seed database safety, frozen files                          | 028           |

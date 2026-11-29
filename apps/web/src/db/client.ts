@@ -1,6 +1,7 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { getAppDatabaseUrl } from "@/lib/env";
+import { assertAppRole } from "./assert-app-role";
 import * as schema from "./schema";
 
 export type Db = NodePgDatabase<typeof schema>;
@@ -24,8 +25,24 @@ export function getDb(): Db {
   return getDbHandle().db;
 }
 
+let roleCheck: Promise<unknown> | undefined;
+
+/**
+ * Refuses to serve unless the runtime handle is the non-owner app role (ADR-015): RLS is ENABLE,
+ * not FORCE, so a mis-set `DATABASE_URL_APP` would otherwise bypass every tenant policy.
+ * Memoized; a rejection clears the memo so the next call re-checks.
+ */
+export function ensureAppRole(): Promise<unknown> {
+  roleCheck ??= assertAppRole(getDb()).catch((err: unknown) => {
+    roleCheck = undefined;
+    throw err;
+  });
+  return roleCheck;
+}
+
 export async function closeDb(): Promise<void> {
   const h = handle;
   handle = undefined;
+  roleCheck = undefined;
   await h?.pool.end();
 }
