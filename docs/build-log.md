@@ -27,3 +27,5 @@
 
 - T03: permission matrix and error codes in `packages/shared` (subpath exports map declared for all seven subpaths), Better Auth config with roles generated from the matrix, transaction-bound adapter (worked, no fallback), branded `OrgContext`, HTTP allowlist, DB rate limit.
 - T04: `defineAction`/`defineQuery`/`defineRoute`, registry, JSON invocation log, ESLint import boundaries proven by fixture tests.
+| M04a | T07 | task/m04a-ui-primitives | #2 | merged (1 review loop: StatusBadge AA contrast; ~1k lines) |
+| M02 | T03+T04 | task/m02-auth-kit | #3 | merged (1 review loop: lint-boundary bypasses, runtime app-role check, branded OrgContext; ~2k additions) |
