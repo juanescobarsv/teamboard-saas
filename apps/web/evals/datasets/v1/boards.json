@@ -1,0 +1,274 @@
+[
+  {
+    "key": "acme-q4-launch",
+    "id": "seed-board-acme-q4-launch",
+    "organization": {
+      "key": "acme",
+      "name": "Acme Robotics"
+    },
+    "name": "Q4 Launch",
+    "columns": [
+      {
+        "name": "Backlog",
+        "isDone": false
+      },
+      {
+        "name": "In progress",
+        "isDone": false
+      },
+      {
+        "name": "Review",
+        "isDone": false
+      },
+      {
+        "name": "Done",
+        "isDone": true
+      }
+    ],
+    "members": [
+      {
+        "alias": "avery",
+        "name": "Avery Chen",
+        "email": "avery.chen@example.com",
+        "role": "owner"
+      },
+      {
+        "alias": "blake",
+        "name": "Blake Ortiz",
+        "email": "blake.ortiz@example.com",
+        "role": "admin"
+      },
+      {
+        "alias": "casey",
+        "name": "Casey Nguyen",
+        "email": "casey.nguyen@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "devon",
+        "name": "Devon Patel",
+        "email": "devon.patel@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "emery",
+        "name": "Emery Rossi",
+        "email": "emery.rossi@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "finley",
+        "name": "Finley Park",
+        "email": "finley.park@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "harper",
+        "name": "Harper Lindqvist",
+        "email": "harper.lindqvist@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "jules",
+        "name": "Jules Moreau",
+        "email": "jules.moreau@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "kai",
+        "name": "Kai Tanaka",
+        "email": "kai.tanaka@example.com",
+        "role": "viewer"
+      },
+      {
+        "alias": "logan",
+        "name": "Logan Okafor",
+        "email": "logan.okafor@example.com",
+        "role": "viewer"
+      }
+    ]
+  },
+  {
+    "key": "acme-platform",
+    "id": "seed-board-acme-platform",
+    "organization": {
+      "key": "acme",
+      "name": "Acme Robotics"
+    },
+    "name": "Platform Reliability",
+    "columns": [
+      {
+        "name": "Backlog",
+        "isDone": false
+      },
+      {
+        "name": "In progress",
+        "isDone": false
+      },
+      {
+        "name": "Review",
+        "isDone": false
+      },
+      {
+        "name": "Done",
+        "isDone": true
+      }
+    ],
+    "members": [
+      {
+        "alias": "avery",
+        "name": "Avery Chen",
+        "email": "avery.chen@example.com",
+        "role": "owner"
+      },
+      {
+        "alias": "blake",
+        "name": "Blake Ortiz",
+        "email": "blake.ortiz@example.com",
+        "role": "admin"
+      },
+      {
+        "alias": "casey",
+        "name": "Casey Nguyen",
+        "email": "casey.nguyen@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "devon",
+        "name": "Devon Patel",
+        "email": "devon.patel@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "emery",
+        "name": "Emery Rossi",
+        "email": "emery.rossi@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "finley",
+        "name": "Finley Park",
+        "email": "finley.park@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "harper",
+        "name": "Harper Lindqvist",
+        "email": "harper.lindqvist@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "jules",
+        "name": "Jules Moreau",
+        "email": "jules.moreau@example.com",
+        "role": "member"
+      },
+      {
+        "alias": "kai",
+        "name": "Kai Tanaka",
+        "email": "kai.tanaka@example.com",
+        "role": "viewer"
+      },
+      {
+        "alias": "logan",
+        "name": "Logan Okafor",
+        "email": "logan.okafor@example.com",
+        "role": "viewer"
+      }
+    ]
+  },
+  {
+    "key": "globex-brand",
+    "id": "seed-board-globex-brand",
+    "organization": {
+      "key": "globex",
+      "name": "Globex Studio"
+    },
+    "name": "Brand Refresh",
+    "columns": [
+      {
+        "name": "Backlog",
+        "isDone": false
+      },
+      {
+        "name": "In progress",
+        "isDone": false
+      },
+      {
+        "name": "Review",
+        "isDone": false
+      },
+      {
+        "name": "Done",
+        "isDone": true
+      }
+    ],
+    "members": [
+      {
+        "alias": "gina",
+        "name": "Gina Alvarez",
+        "email": "gina.alvarez@example.com",
+        "role": "owner"
+      },
+      {
+        "alias": "hugo",
+        "name": "Hugo Brandt",
+        "email": "hugo.brandt@example.com",
+        "role": "admin"
+      },
+      {
+        "alias": "blake",
+        "name": "Blake Ortiz",
+        "email": "blake.ortiz@example.com",
+        "role": "member"
+      }
+    ]
+  },
+  {
+    "key": "globex-content",
+    "id": "seed-board-globex-content",
+    "organization": {
+      "key": "globex",
+      "name": "Globex Studio"
+    },
+    "name": "Content Calendar",
+    "columns": [
+      {
+        "name": "Backlog",
+        "isDone": false
+      },
+      {
+        "name": "In progress",
+        "isDone": false
+      },
+      {
+        "name": "Review",
+        "isDone": false
+      },
+      {
+        "name": "Done",
+        "isDone": true
+      }
+    ],
+    "members": [
+      {
+        "alias": "gina",
+        "name": "Gina Alvarez",
+        "email": "gina.alvarez@example.com",
+        "role": "owner"
+      },
+      {
+        "alias": "hugo",
+        "name": "Hugo Brandt",
+        "email": "hugo.brandt@example.com",
+        "role": "admin"
+      },
+      {
+        "alias": "blake",
+        "name": "Blake Ortiz",
+        "email": "blake.ortiz@example.com",
+        "role": "member"
+      }
+    ]
+  }
+]
