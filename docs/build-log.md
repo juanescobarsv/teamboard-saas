@@ -16,5 +16,8 @@
 
 ### Branch ledger
 
-| PR group | Tasks | Branch | PR | Status |
-| --- | --- | --- | --- | --- |
+| PR group | Tasks   | Branch             | PR        | Status                                                                  |
+| -------- | ------- | ------------------ | --------- | ----------------------------------------------------------------------- |
+| M01      | T01+T02 | task/m01-db-schema | in review | DB runtime, app role, migrations, schema with RLS, harness, CI Postgres |
+
+- M01: all architecture section 7 dependencies and scripts declared; `@better-auth/cli` not installed (registry returned 403 for its pinned better-auth 1.4); `schema/auth.ts` is hand-written to the CLI's Drizzle shape.

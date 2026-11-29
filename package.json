@@ -13,7 +13,16 @@
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "setup": "pnpm --filter @teamboard/web run setup",
+    "db:generate": "pnpm --filter @teamboard/web run db:generate",
+    "db:migrate": "pnpm --filter @teamboard/web run db:migrate",
+    "db:setup-roles": "pnpm --filter @teamboard/web run db:setup-roles",
+    "db:seed": "pnpm --filter @teamboard/web run db:seed",
+    "evals": "pnpm --filter @teamboard/web run evals",
+    "evals:check": "pnpm --filter @teamboard/web run evals:check",
+    "evals:record": "pnpm --filter @teamboard/web run evals:record",
+    "measure:realtime": "pnpm --filter @teamboard/web run measure:realtime"
   },
   "devDependencies": {
     "prettier": "^3.10.1",

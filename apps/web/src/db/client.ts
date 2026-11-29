@@ -1,0 +1,31 @@
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { getAppDatabaseUrl } from "@/lib/env";
+import * as schema from "./schema";
+
+export type Db = NodePgDatabase<typeof schema>;
+export type DbHandle = { db: Db; pool: Pool };
+
+/** Builds a pool plus Drizzle handle for a connection string. Pool size is injectable for tests. */
+export function createDb(url: string, opts: { max?: number } = {}): DbHandle {
+  const pool = new Pool({ connectionString: url, max: opts.max ?? 5 });
+  return { db: drizzle(pool, { schema }), pool };
+}
+
+let handle: DbHandle | undefined;
+
+/** The runtime handle: node-postgres as the non-owner app role (`DATABASE_URL_APP`), built lazily. */
+export function getDbHandle(): DbHandle {
+  handle ??= createDb(getAppDatabaseUrl());
+  return handle;
+}
+
+export function getDb(): Db {
+  return getDbHandle().db;
+}
+
+export async function closeDb(): Promise<void> {
+  const h = handle;
+  handle = undefined;
+  await h?.pool.end();
+}

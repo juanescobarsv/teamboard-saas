@@ -166,6 +166,13 @@ Parallel agents use their own Compose project and port (`PG_PORT`), never the sh
 After T01 no fan-out task edits `package.json` or the lockfile, and after T02 none adds a migration; exceptions are serialized by the orchestrator.
 
 ## ADR-029 Schedule the plan as the 20-PR merge map (2026-11-29)
+
 The architect's 40 tasks are scheduled as the plan's "Merge map to 20 pull requests" (M01-M20); each PR carries all listed task IDs in its title, e.g. "(M01: T01+T02)".
 Why: Stage B was stopped six times by the 5-hour usage limit before any code landed; each PR pays a fixed gate cost (CI, e2e-verifier, code-reviewer, security-reviewer), so halving the PR count is the largest saving. The build skill also caps plans at 8-20 tasks.
 Cost: about 550 hand-written lines per PR instead of 300. Implementers push WIP early and may split a PR along its task boundary (one PR per T-pair half) if they run out of turns; the ledger records the split.
+
+## ADR-030 Hand-written Better Auth schema with a drift guard (2026-11-29)
+
+`@better-auth/cli` is not installable here (the registry returns 403), so `apps/web/src/db/schema/auth.ts` is hand-written instead of generated, which deviates from architecture section 7.
+The test `db/__tests__/auth-schema-drift.test.ts` builds `createAuth` and compares the table and column names, and NOT NULL for required fields, with `(await auth.$context).tables`.
+Because the schema freezes after T02 (ADR-028), any Better Auth upgrade or option change that alters its tables fails this test instead of surfacing as a runtime error in T03.

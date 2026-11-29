@@ -5,21 +5,27 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
-      "env": ["AI_PROVIDER", "DAILY_BUDGET_USD", "VERCEL_ENV"],
-      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_READONLY", "ANTHROPIC_API_KEY_DEMO"]
+      "passThroughEnv": ["DATABASE_URL_APP", "BETTER_AUTH_URL"],
+      "env": ["VERCEL_ENV", "BILLING_PROVIDER", "AI_PROVIDER", "DEMO_MODE"]
     },
-    "typecheck": { "dependsOn": ["^build"] },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
     "lint": {},
     "test": {
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"],
-      "passThroughEnv": ["CI", "DATABASE_URL", "DATABASE_URL_TEST", "DATABASE_URL_READONLY"]
+      "passThroughEnv": ["CI", "DATABASE_URL_TEST", "PG_PORT"]
     },
     "test:e2e": {
       "dependsOn": ["build"],
       "cache": false,
-      "passThroughEnv": ["CI", "DATABASE_URL"]
+      "passThroughEnv": ["CI", "DATABASE_URL_TEST", "DATABASE_URL_APP", "E2E_PORT"]
     },
-    "dev": { "dependsOn": ["^build"], "cache": false, "persistent": true }
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    }
   }
 }

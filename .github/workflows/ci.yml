@@ -3,15 +3,36 @@ on:
   pull_request:
   push:
     branches: [main]
+permissions:
+  contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: teamboard
+          POSTGRES_PASSWORD: teamboard
+          POSTGRES_DB: teamboard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U teamboard -d teamboard"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgres://teamboard:teamboard@localhost:5432/teamboard
+      DATABASE_URL_TEST: postgres://teamboard:teamboard@localhost:5432/teamboard
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with: { node-version: lts/*, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - name: Migrate and set up roles (CI database)
+        run: |
+          export DATABASE_URL_APP="postgres://teamboard_app:$(openssl rand -hex 16)@localhost:5432/teamboard"
+          pnpm db:migrate
+          pnpm db:setup-roles
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
