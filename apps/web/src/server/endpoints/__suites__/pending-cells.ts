@@ -12,7 +12,6 @@ export const PENDING_CELLS: readonly string[] = [
   "invitation.read", // T12
   "invitation.create", // T12
   "invitation.cancel", // T12
-  "board.read", // T13
   "board.create", // T13
   "board.update", // T13
   "board.delete", // T13
