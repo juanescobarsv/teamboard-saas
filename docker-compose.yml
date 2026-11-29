@@ -1,0 +1,17 @@
+# Local Postgres with pgvector for development and integration tests.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: teamboard
+      POSTGRES_PASSWORD: teamboard
+      POSTGRES_DB: teamboard
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U teamboard -d teamboard"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes: [pgdata:/var/lib/postgresql/data]
+volumes:
+  pgdata:

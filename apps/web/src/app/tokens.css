@@ -1,0 +1,28 @@
+/* Precision Console design tokens (factory default). Tailwind v4: import after `@import "tailwindcss";`.
+   Dark-first. Light via [data-theme="light"] or prefers-color-scheme when no explicit theme is set. */
+@theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --radius-code: 3px; --radius-tag: 4px; --radius-control: 6px; --radius-panel: 8px;
+  --color-good: #0aac23; --color-warning: #fbb315; --color-serious: #f18a59; --color-critical: #dc3c3d;
+}
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0b0c; --surface: #111113; --raised: #18181b; --border: #232327; --border-strong: #313137;
+  --text: #ededef; --text-2: #a3a3ad; --text-3: #80808b; --accent: #8c96ff; --on-accent: #0b0b0c;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fbfbfc; --surface: #ffffff; --raised: #f3f3f5; --border: #e7e7eb; --border-strong: #d5d5db;
+  --text: #111113; --text-2: #55555f; --text-3: #6b6b76; --accent: #4450d6; --on-accent: #ffffff;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg: #fbfbfc; --surface: #ffffff; --raised: #f3f3f5; --border: #e7e7eb; --border-strong: #d5d5db;
+    --text: #111113; --text-2: #55555f; --text-3: #6b6b76; --accent: #4450d6; --on-accent: #ffffff;
+  }
+}
+body { background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 13px; line-height: 1.45; letter-spacing: -0.003em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

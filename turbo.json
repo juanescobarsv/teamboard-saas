@@ -1,0 +1,25 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalEnv": ["NODE_ENV"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"],
+      "env": ["AI_PROVIDER", "DAILY_BUDGET_USD", "VERCEL_ENV"],
+      "passThroughEnv": ["DATABASE_URL", "DATABASE_URL_READONLY", "ANTHROPIC_API_KEY_DEMO"]
+    },
+    "typecheck": { "dependsOn": ["^build"] },
+    "lint": {},
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"],
+      "passThroughEnv": ["CI", "DATABASE_URL", "DATABASE_URL_TEST", "DATABASE_URL_READONLY"]
+    },
+    "test:e2e": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "passThroughEnv": ["CI", "DATABASE_URL"]
+    },
+    "dev": { "dependsOn": ["^build"], "cache": false, "persistent": true }
+  }
+}
