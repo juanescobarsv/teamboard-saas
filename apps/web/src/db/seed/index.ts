@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import type { Db } from "../client";
 import {
   billingCustomers,
+  fakeBillingObjects,
   subscriptions,
   usageCounters,
   auditEvents,
@@ -89,7 +90,7 @@ export function buildSeedRows({ referenceDate, rngSeed }: SeedOptions): Rows {
     boardEvents: [],
     auditEvents: [],
     aiCalls: [],
-    billing: { billingCustomers: [], subscriptions: [], usageCounters: [] },
+    billing: { billingCustomers: [], subscriptions: [], usageCounters: [], fakeBillingObjects: [] },
     poisonedTaskIds: [],
   };
 
@@ -366,6 +367,7 @@ const DIGEST_TABLES: readonly [table: string, orderBy: string][] = [
   ["billing_customers", "organization_id"],
   ["subscriptions", "organization_id"],
   ["usage_counters", "organization_id, metric, period_start"],
+  ["fake_billing_objects", "id"],
 ];
 
 /** SHA-256 over every seeded table's rows in a stable order; equal digests mean identical rows. */
@@ -400,6 +402,7 @@ export async function seed(db: Db, opts: SeedOptions): Promise<SeedSummary> {
     await tx.insert(billingCustomers).values(rows.billing.billingCustomers);
     await tx.insert(subscriptions).values(rows.billing.subscriptions);
     await tx.insert(usageCounters).values(rows.billing.usageCounters);
+    await tx.insert(fakeBillingObjects).values(rows.billing.fakeBillingObjects);
   });
   return {
     users: rows.users.length,

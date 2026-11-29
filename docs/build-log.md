@@ -36,3 +36,8 @@
 - T06: `writeAudit`, `assertWithinLimit`, `consumeAiAction`, `rateLimit`, `systemOrgContext`/`enterOrg`; `org.current/listMine/create/setActive/delete`. A relative `./system-context` import slipped past the lint pattern; fixed with a fixture.
 | M05a | T09 | task/m05a-seed | #4 | merged (approved first pass) |
 | M03 | T05+T06 | task/m03-suites-org | #5 | merged (1 review loop: inventory scan bypasses; OrgContext brand now enforced at runtime via WeakSet) |
+
+### M09 (T15 + T21): billing provider and webhook pipeline
+
+- T15: `BillingProvider` interface, fake provider over `fake_billing_objects` (control surface: `completeCheckout`, `failPayment`, `recoverPayment`, `deleteSubscription`, `redeliver`, `replaySequence`), signing helpers, `planFromSubscription` (ADR-020) and the seed's fake customer and `sub_seed_acme`. The `stripe` slot answers `unavailable` until T31.
+- T21: `handleWebhookRequest` (verify raw body, resolve organization, upsert event and job in one transaction, 200), job runner (SKIP LOCKED, backoff, stale-lock reclaim, `after()`), processor (advisory lock, re-fetch, state-change-only write and audit). The processor picks the customer's current subscription (live, then newest) from the event's and the row's subscription, so any delivery order ends in the same state.
