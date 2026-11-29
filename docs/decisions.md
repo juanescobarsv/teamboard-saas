@@ -43,3 +43,129 @@ Project `teamboard-saas` (rootDirectory `apps/web`, `ssoProtection.deploymentTyp
 ## ADR-011 PRD assumptions accepted at scaffold (2026-11-29)
 
 PRD assumptions A1-A12 stand as written; Stage B turns each into its own ADR. A6 (demo sign-in) is flagged for the security reviewer.
+
+## ADR-012 Realtime transport: SSE tail of `board_events` with in-process hints (A1, resolves ADR-008) (2026-11-29)
+
+The default `RealtimeTransport` is `pg-tail`: one route handler per board answers `text/event-stream` (or JSON for polling) by reading `board_events` after the client's cursor inside an org-scoped transaction, then waits for an in-process hint or `REALTIME_POLL_MS` (500 ms) and reads again.
+Streams close after `REALTIME_STREAM_MAX_MS` (25 s), so membership and role are checked again on every reconnect and no function nears Vercel's 300 s cap; the client reconnects from its last sequence, falls back to 2 s JSON polling after three failed streams, and pauses while the tab is hidden.
+LISTEN/NOTIFY is rejected as the default: Neon's pooled endpoint does not support it (Neon docs, read 2026-11-29), each stream would pin a direct connection, and a dropped listener loses notifications, so the tail query would be needed anyway.
+Vercel WebSockets and managed services are rejected because they need an external pub/sub store or a new key (PRD non-goal). `memory` serves tests.
+Expected latency: near-immediate on the same instance, about one poll interval across instances. Cost: an open, visible board tab keeps the Neon compute awake.
+
+## ADR-013 Board log: gap-free per-board sequence under the board row lock (A1, A8) (2026-11-29)
+
+Every board mutation first runs `UPDATE boards SET last_seq = last_seq + 1 ... RETURNING last_seq`. The row lock is held until commit, so sequence order equals commit order and a tailing reader can never skip a row that commits late (the failure mode of a global identity column).
+Events store the resulting state of the task (column, position, version, fields), not the intent, so applying one twice is a no-op and last-writer-wins is defined by `seq`.
+`UNIQUE (board_id, seq)` and `UNIQUE (board_id, mutation_id)` make a retried mutation return its original event. Task IDs are generated on the server; a pending task is keyed by its mutation ID until the event arrives.
+Cost: writes to one board are serialized, which is acceptable for a kanban board.
+
+## ADR-014 Auth and organization model (A2) (2026-11-29)
+
+Better Auth email and password, email verification off, organizations plugin with four roles generated from the shared permission matrix; accepting an invitation requires a session whose email equals the invited address.
+`OrgContext` (user, organization, role) comes from the session's active organization plus a membership row read on every request. URLs carry no organization identifier, so a board of another organization is a 404 even for a user who belongs to both, until they switch.
+The Better Auth HTTP handler exposes an allowlist (sign-up, sign-in, sign-out, get-session, demo sign-in in demo mode). Organization mutations go through our server actions, which call `auth.api.*`, because the plugin's own HTTP endpoints would bypass seat limits and audit.
+Those calls run inside our transaction: the Drizzle adapter receives a proxy that resolves to the AsyncLocalStorage-bound transaction, so the membership change, the limit check and the audit row commit together. Fallback if the adapter cannot run on a transaction object: per-organization row lock held by our transaction, Better Auth call last, compensating cancel on commit failure.
+Known limit: with verification off, anyone inside the protected deployment who holds an invite link can register the invited address. Accepted for a synthetic demo; the production fix is verification with a real email provider.
+
+## ADR-015 RLS on Neon: node-postgres, transaction-local context, SQL-created app role (A3) (2026-11-29)
+
+Runtime uses node-postgres through Drizzle as role `teamboard_app` on Neon's pooled endpoint: one driver locally, in CI and on Vercel; `@neondatabase/serverless` is dropped.
+Each request path is one transaction that starts with `select set_config('app.org_id', $1, true)`. The setting is transaction-local, which is what PgBouncer transaction pooling requires (Neon docs recommend `SET LOCAL`, read 2026-11-29).
+Tenant tables enable RLS with one policy, `organization_id = app_org()` for USING and WITH CHECK; `app_org()` turns a missing or empty setting into NULL, so no context reads and writes nothing.
+`teamboard_app` is created by SQL in a migration, never in the Neon console (console roles join `neon_superuser`, which has BYPASSRLS). RLS is ENABLE rather than FORCE so the owner can migrate and seed, and the app refuses to serve when its role is owner, superuser or BYPASSRLS.
+Tables are classed tenant, auth or system and a catalog test fails on an unclassified one. System paths (webhook, jobs) resolve the organization through one SECURITY DEFINER lookup and then run under the same policy as a system actor.
+Not verified: a SQL-created role logging in through Neon's pooler. If it is refused, the app role uses the direct endpoint.
+
+## ADR-016 Stripe provider scope and contract fixtures (A4) (2026-11-29)
+
+The `stripe` provider implements the same `BillingProvider` interface, is unit-tested with a mocked SDK client and is exercised only locally with test keys and `stripe listen`. The deploy always runs `fake`.
+Signature checks for both providers use the static `Stripe.webhooks.constructEvent` with a 300 s tolerance, so verification needs no API key.
+Snapshot events plus re-fetch. No Stripe account exists, so contract fixtures are transcribed from the public API reference for the SDK's pinned API version and labelled as transcribed; the fake's payloads must satisfy the SDK types at compile time and contain every key path the handler reads.
+stripe 23.2.0 per ADR-003. The API version string is read from the installed SDK, not hard-coded (the value in ADR-003 was not checked against the SDK).
+
+## ADR-017 Webhook processing: persist and enqueue, acknowledge, drain with `after()` plus sweep (A5) (2026-11-29)
+
+The handler verifies the raw body, resolves the organization from the customer ID, and in one transaction upserts `webhook_events` (primary key = provider event ID) and inserts one `jobs` row, then returns 2xx. A repeated delivery only increments `delivery_count`.
+Processing runs after the response through Next `after()` and again on any later trigger (next webhook, billing page load, owner "Retry"). Jobs are claimed with `FOR UPDATE SKIP LOCKED`, retried with backoff up to 5 attempts, and stale locks are reclaimed.
+The processor takes a per-organization advisory lock, re-fetches the subscription from the provider inside it, writes `subscriptions` and one audit row only if the state changed, and marks the event processed in the same transaction.
+No scheduled sweep: the demo does not need one and a cron invocation was not verified to pass Deployment Protection. A production deployment would add it.
+
+## ADR-018 Fake billing delivers signed payloads in process (A4, A5) (2026-11-29)
+
+`fake` keeps its customers, checkout sessions, subscriptions and events in `fake_billing_objects` (it stands in for Stripe's servers), builds Stripe-shaped event JSON, signs it with `BILLING_FAKE_WEBHOOK_SECRET` through `Stripe.webhooks.generateTestHeaderString`, and calls `handleWebhookRequest(rawBody, signatureHeader)` directly.
+That function is the whole body of the webhook route handler, so the demo runs the production verification, dedupe and job path with no HTTP request for Deployment Protection to intercept. No bypass is configured.
+Locally and in tests the same payloads are also POSTed to the route over HTTP. Redeliver re-signs the stored payload with a fresh timestamp and the same event ID.
+
+## ADR-019 Demo sign-in as a conditional Better Auth plugin (A6) (2026-11-29)
+
+A small Better Auth plugin adds `POST /api/auth/demo/sign-in`. It is placed in the plugin list only when `DEMO_MODE=true`, so without the flag the route does not exist (404), and it creates a normal session only for emails in the seed manifest.
+Seeded users have no credential account, so they cannot be signed into through the password form. The e2e suite uses the same endpoint.
+Fallback if the plugin API differs in the pinned version: a server action that signs in with a per-deployment password derived from `BETTER_AUTH_SECRET`.
+`DEMO_MODE` is safe only behind Vercel Authentication; `verify-private.sh` after each deploy is the control. Demo reset from the palette is cut (ADR-026); `pnpm db:seed` stays and re-anchors dates.
+
+## ADR-020 Plan limits and plan state (A7) (2026-11-29)
+
+Seats (members plus unexpired pending invitations) and boards are count limits: the write transaction locks the organization's `subscriptions` row `FOR UPDATE`, counts, compares with `PLAN_LIMITS`, then inserts.
+AI actions use one atomic upsert on `usage_counters` that increments only while below the limit.
+Plan follows the provider subscription status: `active`, `trialing` and `past_due` give Pro; `canceled`, `unpaid`, `incomplete_expired` or no subscription give Free. A downgrade deletes nothing and only blocks new creates.
+Every organization gets a Free `subscriptions` row in the transaction that creates it, so the lock target always exists.
+
+## ADR-021 Drag and drop, ordering and client data layer (A8) (2026-11-29)
+
+`@dnd-kit/core` with `@dnd-kit/sortable` (verify latest stable at install): stable API and a built-in keyboard sensor with announcements, while `@dnd-kit/react` is still 0.x. The drag layer loads only for roles that may move tasks.
+Order is a fractional index string computed on the server under the board lock (`fractional-indexing`, verify at install), stored with `COLLATE "C"` and compared bytewise on the client.
+Client state is a pure `SyncEngine` in `packages/shared` (confirmed state at a sequence plus pending mutations rebased on top) bound with `useSyncExternalStore`; server actions return the resulting events.
+No TanStack Query. `useOptimistic` is not used on the board: optimistic entries must outlive one action (retries, reconnects) and reconcile against a stream, which the pending queue models directly.
+
+## ADR-022 Rate limiting from Postgres (2026-11-29)
+
+`/api/auth/*` uses Better Auth's limiter with `storage: "database"` and custom rules for sign-in and sign-up (5 per 60 s per IP from `x-forwarded-for`); limits come from env so the e2e production build can raise them.
+Better Auth does not limit `auth.api` calls made on the server (its docs, read 2026-11-29), so server actions use a fixed-window counter in `rate_limits` (`INSERT ... ON CONFLICT DO UPDATE ... RETURNING count`): invitations 10 per 10 minutes per actor and organization, demo sign-in 20 per minute per IP.
+No Upstash. Counts are approximate at window edges, which is acceptable for abuse control.
+
+## ADR-023 Evals: custom Vitest runner, dev and held-out splits, committed-score gate (A10) (2026-11-29)
+
+Custom runner under `apps/web/evals` with versioned JSONL datasets (`v1`, splits `dev` and `heldout`). Prompts are tuned on `dev` only and only `heldout` scores are published.
+Live runs use `claude-cli` (subscription, separate daily bucket) and write a results file with provider, model, date and dataset hash.
+CI runs `evals:check`, which fails when a committed score is below its PRD target or the dataset hash differs from the results, plus the deterministic scorers (schema validity, field match, citation validity, injection markers) against the committed recordings.
+The judge is the same model family as the generator and the sentences have one labeller; `docs/evals.md` states both limits.
+
+## ADR-024 Observability and HTTP surface (A11) (2026-11-29)
+
+One JSON log line per endpoint invocation: request ID, endpoint, organization, user ID, outcome, duration. No payloads, no emails.
+AI calls are wrapped in an `@opentelemetry/api` span, which is a no-op without an SDK; exporter wiring is cut (ADR-026).
+Route handlers: auth, billing webhook, board events (SSE or JSON), AI summary stream, health. Everything else is a server action or a server-component query. The summary stream is a fifth handler beyond the four the PRD lists, because it streams.
+No OpenAPI. pgvector stays in the image, unused.
+
+## ADR-025 Endpoint kit and inventory registry (2026-11-29)
+
+Every server action, server-component query and route handler is created by `defineAction`, `defineQuery` or `defineRoute` in `src/server/endpoints/<group>.ts`, which fixes the order: session, membership, Zod, permission matrix, org-scoped transaction, handler.
+`src/app` may import endpoints only (ESLint boundary), and `"use server"` lives only in `src/app/_actions/<group>.ts`.
+Each group ships `__cases__/<group>.cases.ts`. The isolation and permission suites iterate all case files, and the inventory test fails when an export in `_actions` or a `route.ts` is not a registered endpoint, or a registered endpoint has no case.
+One file per group keeps parallel tasks off shared files. The isolation suite runs twice, as the app role and as the owner (RLS bypassed), so each layer is proven without the other.
+
+## ADR-026 Plan size: 40 tasks at the 300-line cap, all four A12 cuts applied (A12) (2026-11-29)
+
+Must-scope is about 11,000 hand-written lines. At the factory's 300-line cap per task (churn-radar retro) that is 40 tasks, not 20; at 20 tasks the average would be about 550 lines, the size that hit turn limits before.
+All four A12 cuts are applied: OpenTelemetry export, the `api` LLM provider, audit log filters, demo reset from the palette. They are listed in `docs/plan.md` as optional Harden items, restored in reverse order if capacity allows.
+The cap is kept and the task count exceeded, rather than cutting protected scope. `docs/plan.md` has a merge map to 20 pull requests if the owner prefers fewer, larger ones.
+Never cut: the three flows, the isolation and permission suites, the webhook idempotency tests, the convergence test.
+
+## ADR-027 AI guardrail mechanics (2026-11-29)
+
+The model never sees database IDs: members and columns are passed as per-request aliases (`m1`, `c2`) and tasks by their per-board number (`T17`), mapped back on the server. An unknown alias is dropped and flagged, so an ID outside the organization cannot be produced.
+Task text goes in delimited data blocks, and the system prompt carries a canary string so a leak is detectable in evals.
+The weekly summary is requested as JSON Lines. Each line is Zod-validated and citation-checked before it is streamed, so unvalidated model text never reaches the browser.
+Replay is keyed by a hash of the normalized input and re-anchors recorded date offsets to today.
+
+## ADR-028 Test and seed database safety (2026-11-29)
+
+The local `.env` points `DATABASE_URL` at Neon, so Vitest integration suites and Playwright use `DATABASE_URL_TEST` only and refuse any host that is not local. Each Vitest worker gets its own database cloned from a migrated template.
+`db:seed` refuses a non-local host unless `SEED_ALLOW_REMOTE=1`, which the Ship step sets deliberately.
+Parallel agents use their own Compose project and port (`PG_PORT`), never the shared `:5432` instance.
+After T01 no fan-out task edits `package.json` or the lockfile, and after T02 none adds a migration; exceptions are serialized by the orchestrator.
+
+## ADR-029 Schedule the plan as the 20-PR merge map (2026-11-29)
+The architect's 40 tasks are scheduled as the plan's "Merge map to 20 pull requests" (M01-M20); each PR carries all listed task IDs in its title, e.g. "(M01: T01+T02)".
+Why: Stage B was stopped six times by the 5-hour usage limit before any code landed; each PR pays a fixed gate cost (CI, e2e-verifier, code-reviewer, security-reviewer), so halving the PR count is the largest saving. The build skill also caps plans at 8-20 tasks.
+Cost: about 550 hand-written lines per PR instead of 300. Implementers push WIP early and may split a PR along its task boundary (one PR per T-pair half) if they run out of turns; the ledger records the split.

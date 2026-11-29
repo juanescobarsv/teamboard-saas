@@ -8,3 +8,13 @@
 - Env: .env.example committed; ANTHROPIC_API_KEY_DEMO injected; Neon project created (DATABASE_URL in .env, never printed); BETTER_AUTH_SECRET generated locally.
 - Vercel: project created and linked, rootDirectory apps/web, protection all, env vars added, scaffold deployed; verify-private PASS (302 to Vercel login) on production and deployment URLs.
 - Models: orchestrator Opus; market-researcher (sonnet) and architect (fable) per .claude/agents.
+
+## 2026-11-29 Stage B: plan (/build-project)
+
+- Architect wrote docs/architecture.md, docs/plan.md (40 tasks, self-critique included) and ADR-012..028. Attempts 1-6 of the supervised headless run ended on the 5-hour usage limit before anything was committed; attempt 7 committed the plan.
+- Scheduling: the 20-PR merge map (ADR-029). Foundation = M01-M05 sequential; fan-out waves follow the DAG.
+
+### Branch ledger
+
+| PR group | Tasks | Branch | PR | Status |
+| --- | --- | --- | --- | --- |
