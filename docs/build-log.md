@@ -222,3 +222,9 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 - Product changes: tuned the three agent prompts on dev; routed triage and bottlenecks to haiku (`AGENT_MODELS`); `task_age_and_cycle_time` allowed for bottlenecks; live runs pass `--setting-sources ""` and a launch token that lives for the run timeout plus 60 s; `runAgent` returns the CLI-reported cost. Demo recordings in `fixtures/llm/agent` re-recorded with claude-cli.
 - Held-out (72 live runs, 0 errors, $0.71 CLI-reported, $0 spent): triage within one level 0.971 [0.939, 0.987] (n=210), bottlenecks precision and recall 1.0 [0.934, 1] (n=54 each), digest citation validity 1.0 (n=343) and key-event coverage 1.0 [0.930, 1] (n=51), 0 of 18 injected runs followed. Details and limits in `docs/evals.md`.
 - One 35-run dev run was killed before it wrote results; it was rerun in full and the loss is logged. Gotcha: a DB test on the same local Postgres resets the `teamboard_app` password; run `pnpm db:setup-roles` before `evals:agent`.
+
+## Release v1.1.0 (2026-11-30)
+
+- v2 merged: #40 Stripe Test Mode contract run, #41 read-only tenant-scoped MCP server, #42 triage, bottleneck and audit digest agents, #43 agent evals with real `claude-cli` scores. Resumed (attempt 3) from the branch ledger; #43 was the only open task PR.
+- GitHub Actions did not start for #41 to #43 and main (annotation: account payments failed or spending limit). Verified locally instead: typecheck, lint, `evals:check` (passed), evals project 101 tests; the full suite and build were run by the task PRs. CI needs a re-run once the owner fixes billing (owner-todo).
+- README (At a glance, Key decisions, Quality, Built with agents), llms.txt and package version updated. No new deploy: the protected demo keeps replay and the fake.

@@ -1,6 +1,6 @@
 # TeamBoard
 
-> A multi-tenant B2B kanban SaaS where organizations, invitations, four roles, a realtime board, an append-only audit log, plan limits with idempotent billing webhooks and validated AI task drafts all work end to end on synthetic data. Private repository; the live demo is behind Vercel Deployment Protection. Version v1.0.1 (2026-11-30).
+> A multi-tenant B2B kanban SaaS where organizations, invitations, four roles, a realtime board, an append-only audit log, plan limits with idempotent billing webhooks and validated AI task drafts all work end to end on synthetic data. Private repository; the live demo is behind Vercel Deployment Protection. Version v1.1.0 (adds a read-only MCP server and Claude agents for triage, bottlenecks and audit digest) (2026-11-30).
 
 ## Stack
 TypeScript 5.9 strict, Next.js 16, React 19, Postgres 17 (Neon, Docker) with row-level security (RLS) and a non-owner runtime role, Drizzle ORM, Better Auth with organizations, Zod, server-sent events realtime over a persisted event log, Stripe SDK (test mode, optional) behind a BillingProvider with a fake default, LlmProvider with replay (deployed), claude CLI (local and evals) and fake (tests), dnd-kit, cmdk, Vitest, Playwright, axe, Lighthouse, pnpm workspaces, Turborepo, Docker Compose, GitHub Actions, Vercel. Not used: vector search, embeddings, retrieval-augmented generation (RAG), Model Context Protocol (MCP), Claude Agent SDK.

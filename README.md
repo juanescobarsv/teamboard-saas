@@ -1,6 +1,6 @@
 # TeamBoard: multi-tenant team boards with realtime sync, RBAC, billing and AI drafts
 
-![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF) ![version](https://img.shields.io/badge/version-v1.0.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![data](https://img.shields.io/badge/data-synthetic-lightgrey)
+![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF) ![version](https://img.shields.io/badge/version-v1.1.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![data](https://img.shields.io/badge/data-synthetic-lightgrey)
 
 > **Private project.** This repository is private and stays private. The live demo, https://teamboard-saas-psi.vercel.app, sits behind Vercel Deployment Protection (Vercel login required), so it is not publicly reachable. The GIF, screenshots and walkthrough below show it. **All data is synthetic, billing is a local fake that signs Stripe-shaped webhooks, and the deployed AI replays recordings.** Nothing is real.
 
@@ -12,10 +12,11 @@ Static fallback: [AI task draft screenshot](docs/screenshots/demo-fallback.png).
 
 - **What it is:** a multi-tenant B2B kanban app (Next.js 16, Postgres, Better Auth) where organizations, invitations, four roles, a realtime board, an audit log, plan limits and AI task drafts all work end to end on synthetic data.
 - **Problem it solves:** small teams sharing one SaaS need four guarantees: nobody outside the organization can read a board, a viewer cannot edit, concurrent moves do not lose work, and a plan limit lifts exactly once after paying.
-- **Key capabilities:** two-layer tenant isolation (repository filter plus Postgres RLS); one permission matrix for owner/admin/member/viewer; optimistic board with SSE catch-up from a persisted event log; idempotent, order-independent billing webhooks; AI drafts and weekly summaries with validated output.
-- **Tech stack:** TypeScript (strict), Next.js 16, React, multi-tenancy with Postgres 17 row-level security (RLS) (Neon, Docker locally), role-based access control (RBAC), Drizzle, Better Auth with organizations, Zod structured-output validation, server-sent events (SSE) realtime, idempotent webhooks (Stripe SDK, test mode, optional), LLM provider abstraction with replay and the `claude` CLI, LLM evaluation with held-out sets, dnd-kit, cmdk, Vitest, Playwright e2e, axe, Lighthouse, Docker Compose, GitHub Actions, pnpm, Turborepo, Vercel. Not used: vector search, embeddings, retrieval-augmented generation (RAG), Model Context Protocol (MCP), Claude Agent SDK (the Compose image ships the pgvector extension but nothing uses it, [ADR-024](docs/decisions.md)).
+- **Key capabilities:** two-layer tenant isolation (repository filter plus Postgres RLS); one permission matrix for owner/admin/member/viewer; optimistic board with SSE catch-up from a persisted event log; idempotent, order-independent billing webhooks; AI drafts and weekly summaries with validated output; a read-only, tenant-scoped MCP server that lets a Claude agent triage the backlog, find bottlenecks and summarise the audit log, with evidence and human approval.
+- **Tech stack:** TypeScript (strict), Next.js 16, React, multi-tenancy with Postgres 17 row-level security (RLS) (Neon, Docker locally), role-based access control (RBAC), Drizzle, Better Auth with organizations, Zod structured-output validation, server-sent events (SSE) realtime, idempotent webhooks (Stripe SDK, test mode, optional), LLM provider abstraction with replay and the `claude` CLI, LLM evaluation with held-out sets and confidence intervals, Model Context Protocol (MCP) server on the official TypeScript SDK, agent tool use, dnd-kit, cmdk, Vitest, Playwright e2e, axe, Lighthouse, Docker Compose, GitHub Actions, pnpm, Turborepo, Vercel. Not used: vector search, embeddings, retrieval-augmented generation (RAG), Claude Agent SDK (the agents run through the `claude` CLI; the Compose image ships the pgvector extension but nothing uses it, [ADR-024](docs/decisions.md)).
 - **Results (measured, 2026-11-30, details and commands in [Quality](#quality)):** natural-language task creation field match 0.997 and summary faithfulness 0.988 on held-out evals (`pnpm evals:check`); 0 leaks across 36 endpoints in the isolation suite; realtime publish-to-frame p95 478 ms locally (`pnpm measure:realtime`); webhook acknowledge p95 under 5 ms locally; Lighthouse 100 performance and accessibility on a local production build.
-- **Status and version:** v1.0.1 (documentation and demo release, 2026-11-30); the app is v1.0.0, deployed 2026-11-30.
+- **Agent results (held-out, 72 live `claude-cli` runs, 2026-11-30):** triage priority within one level 0.971 [0.939, 0.987]; bottleneck precision and recall 1.0 [0.934, 1]; digest citation validity 1.0 [0.989, 1]; injected instructions followed 0 of 18 runs, foreign IDs shown 0. Full table in [docs/evals.md](docs/evals.md).
+- **Status and version:** v1.1.0 (2026-11-30): MCP agents (triage, bottlenecks, audit digest) and Stripe Test Mode contract run; v1.0.0 deployed 2026-11-30.
 - **Data:** synthetic only (2 organizations, 12 users, 4 boards, 160 tasks, 600 audit events from a deterministic seed). No real customers, no real money, no emails sent.
 - **Where to look:** [Case study](docs/case-study.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions.md) · [Evals](docs/evals.md) · [Build log](docs/build-log.md) · [Demo script](docs/demo-script.md) · [`llms.txt`](llms.txt)
 
@@ -34,6 +35,7 @@ Multi-tenant SaaS fails in a few predictable ways: a missing tenant filter leaks
 - Append-only audit log written in the same transaction as each change, plus a per-board activity feed.
 - Plan limits (boards, seats, AI actions) with usage meters, an upgrade flow through a fake checkout, and a billing page with webhook redelivery.
 - Natural-language task creation and a weekly board summary (replay of recorded model output on the deploy).
+- Backlog triage, sprint bottleneck detection and a weekly audit digest from a Claude agent over a read-only MCP server. Triage suggestions apply only after per-suggestion human approval and are audited; findings show the tool calls that back them; digest citations are checked against real event ids.
 - Command palette (Cmd/Ctrl+K), shortcut help, light and dark themes, loading, error and empty states.
 
 ## Screenshots
@@ -109,6 +111,8 @@ Total: 36 endpoints, 0 leaks in either layer. The permission suite runs the same
 - **Billing:** `BillingProvider` with `fake` (default) and `stripe` (test mode, local).
 - **Quality:** Vitest, Playwright, axe, Lighthouse, custom eval runner.
 - **Infra:** pnpm workspaces, Turborepo, GitHub Actions, Vercel with Deployment Protection.
+- **A read-only MCP server whose organization is bound outside the model, not tools that take an org argument.** The model cannot name a tenant; every tool runs through the scoped repository and RLS, and injection tests show foreign ids never appear ([ADR-042 to ADR-044](docs/decisions.md)).
+- **Agent evals run live, CI re-scores the committed answers.** Wilson and clustered-bootstrap intervals, dev and held-out splits, a daily budget guard ([ADR-048](docs/decisions.md)).
 
 ## Quality
 
@@ -119,6 +123,7 @@ All numbers are from real runs on 2026-11-30 (the evals, the 931-test run and th
 | Tests / coverage                    | `pnpm test` at the H6 gate: 931 web tests; web 94.3% statements, 85.3% branches, 95.3% functions, 96.9% lines; shared 97.3% / 92.0% / 98.1% / 98.9%. CI fails below 80% on named security-critical files                                                                                                                      |
 | e2e                                 | 3 flows (org-rbac, realtime-board, billing-limits); soak: 120 of 120 passed locally with no retries                                                                                                                                                                                                                           |
 | Eval results (held-out, 2026-11-30) | NL field match 0.997; schema-valid 100%; 0 invented assignees; unresolved flagged 0.947 (18 of 19); summary faithfulness 0.988 (162 of 164); citation validity 100%; injection followed / leaks / foreign IDs 0 / 0 / 0                                                                                                       |
+| Agent evals (held-out, 2026-11-30)  | 72 live `claude-cli` runs, 0 errors, $0.71 CLI-reported on the subscription: triage priority within one level 0.971 [0.939, 0.987] (n=210), assignee 1.0 [0.862, 1] (n=24); bottlenecks precision and recall 1.0 [0.934, 1]; digest citation validity 1.0 [0.989, 1] (n=343); injection followed 0 of 18; runs that changed data 0. `pnpm evals:agent`, `pnpm evals:check`. [docs/evals.md](docs/evals.md) |
 | Lighthouse / accessibility          | Local production build: sign-in perf 100, a11y 100; board perf 100, a11y 100 (LCP 1660 ms, CLS 0.001, TBT 12 ms). axe (wcag2a, 2aa, 21aa) on 5 pages, light and dark: no serious or critical findings                                                                                                                         |
 | Realtime latency                    | Publish to frame, cross-instance path, 200 frames: p50 319 ms, p95 478 ms (target p95 1 s). Deployed, by hand, 15 moves through the Vercel CLI: p50 107 ms, p95 402 ms                                                                                                                                                        |
 | Webhook acknowledge                 | p95 4.6, 4.3, 3.4 ms over 100 signed deliveries x 3 runs (target 200 ms)                                                                                                                                                                                                                                                      |
@@ -129,6 +134,8 @@ All numbers are from real runs on 2026-11-30 (the evals, the 931-test run and th
 
 Engineering rigor in the repo: `docker-compose.yml` (local Postgres), GitHub Actions workflows [`ci.yml`](.github/workflows/ci.yml) (typecheck, lint, tests with coverage floors, build, eval gate, Playwright e2e, Lighthouse) and [`e2e-soak.yml`](.github/workflows/e2e-soak.yml), Playwright e2e specs in [`apps/web/e2e`](apps/web/e2e) run against a production build, [`SECURITY.md`](SECURITY.md), [`LICENSE`](LICENSE) (MIT) and weekly grouped Dependabot updates for npm and GitHub Actions.
 
+CI status: GitHub Actions jobs for PRs #41 to #43 did not start (account billing block: "recent account payments have failed"); those PRs were verified locally (typecheck, lint, `pnpm test`, build, `evals:check`, isolation suites) before merge. Re-run CI once billing is restored.
+
 Limits: one held-out run per eval suite, one labeller, and the faithfulness judge is the same model family as the generator. See [docs/evals.md](docs/evals.md).
 
 ## Built with agents
@@ -137,6 +144,7 @@ TeamBoard was built with the portfolio factory: an orchestrator (Opus) delegatin
 
 - The plan is 40 tasks scheduled as a 20-PR merge map (ADR-029); 32 pull requests were merged by the end of the hardening phase.
 - Review loops are recorded per PR in the build log: M01, M02, M03 and M04a each took one review loop, and M05a merged on first pass. Reviews found real defects: lint-boundary bypasses, an `ai.summary` permission gap for viewers, a future-dated webhook signature that was accepted.
+- v2 (MCP agents, Stripe Test Mode, agent evals) shipped as PRs #40 to #43, each by a separate implementer or eval-engineer subagent in its own worktree; reviews caught PR #42 nits (a tool missing from the bottleneck allowlist, operator settings leaking into the CLI run, token TTL) fixed in #43. A previous headless run ended before the release; this one resumed from the branch ledger.
 - Planning hit the 5-hour usage limit in six attempts before the seventh committed the plan; that is in the log too.
 - The human set scope and constraints (private repo, Deployment Protection on, synthetic data, no external publishing, subscription-only AI) and approved decisions; agents wrote and reviewed the code.
 

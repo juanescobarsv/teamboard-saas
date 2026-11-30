@@ -1,6 +1,6 @@
 {
   "name": "teamboard-saas",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Multi-tenant B2B kanban SaaS: tenant isolation with Postgres row-level security, role-based access control, realtime sync over server-sent events, idempotent billing webhooks and LLM task drafts with validated structured output. Synthetic data.",
   "keywords": [
     "multi-tenancy",
