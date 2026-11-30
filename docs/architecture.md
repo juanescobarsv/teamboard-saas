@@ -1,6 +1,6 @@
 # TeamBoard architecture
 
-Stage B plan output, 2026-11-29. Source of truth for scope is `docs/prd.md`; decisions are in `docs/decisions.md` (ADR-012 to ADR-028); tasks are in `docs/plan.md`. Everything here is a design to be built, not a measured result.
+Stage B plan output, 2026-11-29. Source of truth for scope is `docs/prd.md`; decisions are in `docs/decisions.md` (ADR-012 to ADR-028); tasks are in `docs/plan.md`. The design shipped as v1.0.0; measured results are in `docs/build-log.md` and `docs/evals.md`, not in this file.
 
 ## 1. Invariants
 
@@ -390,7 +390,7 @@ Versions: pinned where ADR-003 decided them; otherwise verify latest stable at i
 | `react-markdown`                                           | web     | verify latest stable at install; no raw HTML plugin                   |
 | `@opentelemetry/api`                                       | web     | verify latest stable at install; no SDK                               |
 | `@vercel/functions`                                        | web     | verify at install; pool lifecycle helper if present, otherwise omit   |
-| `@axe-core/playwright`, `lighthouse`                        | web dev | Harden phase                                                          |
+| `@axe-core/playwright`, `lighthouse`                       | web dev | Harden phase                                                          |
 | `@neondatabase/serverless`                                 | web     | removed (ADR-015)                                                     |
 
 Scripts: `setup` (fill blank local secrets in `.env`, migrate, roles, seed), `db:generate`, `db:migrate` (drizzle-orm migrator, not `drizzle-kit migrate`), `db:setup-roles`, `db:seed`, `evals`, `evals:check`, `evals:record`, `measure:realtime`, `test`, `test:e2e`.

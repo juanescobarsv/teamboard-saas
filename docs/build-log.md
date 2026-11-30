@@ -184,3 +184,7 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 - Smoke test, authenticated, through `vercel curl` (no bypass secret created): demo sign-in as the Acme owner, `/boards`, Q4 Launch snapshot and a task move all succeeded.
 - Realtime by hand, deployed, 15 moves: server-action response to event seen on the stream (`Accept: text/event-stream`): p50 107 ms, p95 402 ms, max 402 ms, 15 of 15 seen (target p95 1 s). Measured from outside through the Vercel CLI, so it is stream-seen minus action-response, not a browser write-to-visible time.
 - Cold demo path (sign-in plus first `/boards`, including CLI overhead): about 2.5 s plus 2.7 s, under the 10 s target. Prod was re-seeded after the smoke moves.
+## Docs: README, case study (final)
+
+- README rewritten from the factory template (private and synthetic labels, verified 5-command run, product decisions, isolation matrix from the T05 suite output, Quality table from this log and docs/evals.md). `docs/case-study.md` added; `docs/evals.md` checked against the committed results (no change needed); `docs/architecture.md` header no longer says "design to be built". No demo GIF could be recorded, so `docs/demo-script.md` holds the script.
+- Run locally verified in a clean worktree against a fresh Docker Postgres: `pnpm setup` seeded 12 users, 2 organizations, 4 boards, 160 tasks; `/api/health` returned `{"db":"ok","rls":"enforced"}`. Isolation, permission and inventory suites: 157 tests passed.
