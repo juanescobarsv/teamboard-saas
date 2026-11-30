@@ -59,6 +59,8 @@ export interface BoardStore {
 export function createBoardStore(opts: { boardId: string; initial: BoardState; actions: TaskActions }): BoardStore {
   const engine = new SyncEngine(opts.initial);
   const { boardId, actions } = opts;
+  /** Last in-flight write per task. */
+  const tails = new Map<string, Promise<void>>();
 
   async function send(m: Mutation): Promise<MutationResult | ErrorCode> {
     const op = m.op;
@@ -109,15 +111,29 @@ export function createBoardStore(opts: { boardId: string; initial: BoardState; a
     getView: () => engine.getView(),
     async dispatch(mutation) {
       engine.dispatch(mutation);
-      let res: MutationResult | ErrorCode;
-      try {
-        res = await send(mutation);
-      } catch {
-        res = "unavailable";
+      // Writes to one task go out one at a time: `expectedVersion` is read from confirmed state, so a second
+      // write sent before the first is confirmed would be stale against the first one.
+      const taskId = mutation.op.kind === "update" || mutation.op.kind === "move" ? mutation.op.taskId : null;
+      const previous = taskId ? tails.get(taskId) : undefined;
+      const run = (async () => {
+        if (previous) await previous;
+        let res: MutationResult | ErrorCode;
+        try {
+          res = await send(mutation);
+        } catch {
+          res = "unavailable";
+        }
+        if (typeof res === "string") engine.reject(mutation.mutationId, res);
+        else if (res.ok) for (const e of res.data.events) engine.receive(e);
+        else engine.reject(mutation.mutationId, res.error.code);
+      })();
+      if (taskId) {
+        tails.set(taskId, run);
+        void run.then(() => {
+          if (tails.get(taskId) === run) tails.delete(taskId);
+        });
       }
-      if (typeof res === "string") engine.reject(mutation.mutationId, res);
-      else if (res.ok) for (const e of res.data.events) engine.receive(e);
-      else engine.reject(mutation.mutationId, res.error.code);
+      await run;
     },
   };
 }

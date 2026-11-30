@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { can } from "@teamboard/shared/permissions";
 import type { Role } from "@teamboard/shared/roles";
 import { createTask, loadSnapshot, moveTask, updateTask } from "@/app/_actions/tasks";
@@ -65,18 +65,25 @@ export function Board({ boardId, columns, snapshot, role, names, activity, actio
   }, [view, columns]);
 
   const canCreate = can(role, "task", "create");
+  const canMove = can(role, "task", "move");
+  const canUpdate = can(role, "task", "update");
+  const catchUp = useCallback(async () => {
+    const load = loadSnapshotAction ?? ((i: { boardId: string }) => loadSnapshot(i) as Promise<SnapshotResult>);
+    const res = await load({ boardId });
+    if (res.ok) store.engine.resetTo(snapshotToState(res.data));
+  }, [boardId, loadSnapshotAction, store]);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-text">{view.name}</h2>
         <div className="flex items-center gap-2">
-          <Toolbar />
+          <Toolbar role={role} onNew={() => columns[0] && openTaskDialog({ mode: "create", columnId: columns[0].id })} />
           <ConnectionStatus status={status} />
         </div>
       </div>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1 overflow-x-auto pb-2">
-          <DndLayer>
+          <DndLayer store={store} columns={columns} canMove={canMove}>
             <div className="flex gap-3">
               {columns.map((c) => (
                 <Column
@@ -87,6 +94,8 @@ export function Board({ boardId, columns, snapshot, role, names, activity, actio
                   names={names}
                   canCreate={canCreate}
                   onAdd={(columnId) => openTaskDialog({ mode: "create", columnId })}
+                  onOpen={canUpdate ? (taskId) => openTaskDialog({ mode: "edit", taskId }) : undefined}
+                  canMove={canMove}
                 />
               ))}
             </div>
@@ -94,7 +103,7 @@ export function Board({ boardId, columns, snapshot, role, names, activity, actio
         </div>
         <aside className="w-full shrink-0 lg:w-72">{activity}</aside>
       </div>
-      <TaskDialogHost />
+      <TaskDialogHost store={store} columns={columns} names={names} role={role} onStale={() => void catchUp().catch(() => undefined)} />
     </div>
   );
 }

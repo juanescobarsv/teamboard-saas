@@ -109,3 +109,10 @@
 - Held-out runs through `claude-cli` on 2026-11-30 (haiku 5.5 for NL, sonnet 5.5 for summary and judge), all PRD AI targets met: NL field match 0.997, schema-valid 100%, 0 invented assignees, unresolved flagged 0.947; summary faithfulness 0.988, citations 100%; injection 0/0/0; NL live p95 6.86 s; median cost $0.000425 (NL) and $0.008462 (summary). Details and limits in `docs/evals.md`.
 - Prompts tuned on dev only (NL date rules, weekday step; summary facts-only rules). Eval recordings (133) under `fixtures/llm/replay/evals/`; 16 demo recordings (6 curated sentences per org, 4 seeded weeks) with `CURATED_SENTENCES` updated. Price table verified and runs re-priced from recorded usage. CI job `evals`: `evals:check` (now required) and the replay test.
 - Out of scope, for T37: the app's summary replay hits only when `loadSummaryInput` uses the seed reference instant as `now` in replay mode.
+## M19: T35 + T36 task dialog, drag and drop, keyboard
+
+- `TaskDialogHost` (create/edit, Zod-validated, only changed fields sent) and `Toolbar` replace the stubs; `c` and the "Create task" command register; every rollback toasts its own `ROLLBACK_MESSAGES` text and `stale` reloads the snapshot (`resetTo`).
+- `DndLayer` keeps arrow-key focus and `Alt+Shift+Arrow` moves for all roles/movers; dnd-kit (`dnd-kit-layer.tsx`) is a dynamic import rendered only for `task:move` roles, and only after hydration so it never enters the streamed HTML.
+- Store change: writes to one task are sent one at a time (a second write sent before the first confirmed was `stale` against it). `shortcuts.ts`: `run` may return `false` to keep the browser default (arrow keys).
+- e2e `task-interactions.spec.ts`; screenshots `docs/screenshots/task-dialog-*.png`.
+

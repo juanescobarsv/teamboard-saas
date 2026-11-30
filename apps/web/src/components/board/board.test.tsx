@@ -23,9 +23,6 @@ vi.mock("./use-board-sync", () => ({
 import { Board } from "./board";
 import { createBoardStore, snapshotToState } from "./board-store";
 import { formatDue } from "./card";
-import { openTaskDialog, TaskDialogHost } from "./task-dialog";
-import { Toolbar } from "./toolbar";
-import { DndLayer } from "./dnd-layer";
 import type { SnapshotData } from "./board-store";
 
 const snapshot: SnapshotData = {
@@ -112,13 +109,6 @@ describe("Board", () => {
     expect(toast.show).toHaveBeenCalledWith(expect.objectContaining({ tone: "error" }));
     expect(nav.replace).toHaveBeenCalledWith("/boards");
   });
-
-  it("stubs render nothing and pass children through", () => {
-    expect(Toolbar()).toBeNull();
-    expect(TaskDialogHost()).toBeNull();
-    expect(openTaskDialog({ mode: "create", columnId: "c1" })).toBeUndefined();
-    expect(DndLayer({ children: "x" }).props.children).toBe("x");
-  });
 });
 
 describe("board store", () => {
@@ -157,5 +147,32 @@ describe("board store", () => {
     await store.dispatch({ mutationId: "m3", op: { kind: "create", columnId: "c1", position: "a5", title: "X" } });
     expect(notes).toEqual(["unavailable"]);
     expect(store.getView().tasks).toHaveLength(2);
+  });
+});
+
+describe("board store ordering", () => {
+  it("sends a second write to the same task only after the first settled, with the fresh version", async () => {
+    const calls: number[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const update = vi.fn(async (i: Record<string, unknown>) => {
+      calls.push(i.expectedVersion as number);
+      if (calls.length === 1) await gate;
+      return {
+        ok: true as const,
+        data: {
+          events: [{ seq: calls.length + 2, type: "task.updated", mutationId: i.mutationId, actorId: "u", at: "x", payload: { taskId: "t1", version: calls.length + 1, title: "x" } } as unknown as BoardEvent],
+          task: { id: "t1", version: calls.length + 1 },
+        },
+      };
+    });
+    const store = createBoardStore({ boardId: "b1", initial: snapshotToState(snapshot), actions: { create: vi.fn(), update, move: vi.fn() } });
+    const p1 = store.dispatch({ mutationId: "a", op: { kind: "update", taskId: "t1", patch: { title: "one" } } });
+    const p2 = store.dispatch({ mutationId: "b", op: { kind: "update", taskId: "t1", patch: { title: "two" } } });
+    await Promise.resolve();
+    expect(update).toHaveBeenCalledTimes(1);
+    release();
+    await Promise.all([p1, p2]);
+    expect(calls).toEqual([1, 2]);
   });
 });

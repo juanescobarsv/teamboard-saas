@@ -13,7 +13,8 @@ export type ShortcutOptions = {
   allowInDialogs?: boolean;
 };
 
-export type Shortcut = ShortcutOptions & { keys: string; run: (e: KeyboardEvent) => void };
+/** `run` may return `false` to leave the event unhandled, which keeps the browser default (arrow-key scrolling). */
+export type Shortcut = ShortcutOptions & { keys: string; run: (e: KeyboardEvent) => void | boolean };
 
 const SEQUENCE_MS = 1000;
 const shortcuts = new Set<Shortcut>();
@@ -67,14 +68,12 @@ function onKeyDown(e: KeyboardEvent) {
     const steps = parse(s.keys);
     if (steps.length === 1) {
       if (stepMatches(steps[0]!, e)) {
-        e.preventDefault();
-        s.run(e);
+        if (s.run(e) !== false) e.preventDefault();
         return;
       }
     } else if (steps.length === 2) {
       if (prev === steps[0]!.key && stepMatches(steps[1]!, e)) {
-        e.preventDefault();
-        s.run(e);
+        if (s.run(e) !== false) e.preventDefault();
         return;
       }
       if (stepMatches(steps[0]!, e)) startedSequence = true;
@@ -110,7 +109,7 @@ export const listShortcuts = (): { keys: string; description: string }[] =>
   [...shortcuts].flatMap((s) => (s.description ? [{ keys: s.keys, description: s.description }] : []));
 
 /** Registers `handler` for `keys` while mounted. The latest handler is always used. */
-export function useShortcut(keys: string, handler: (e: KeyboardEvent) => void, options: ShortcutOptions = {}): void {
+export function useShortcut(keys: string, handler: (e: KeyboardEvent) => void | boolean, options: ShortcutOptions = {}): void {
   const ref = useRef(handler);
   useEffect(() => {
     ref.current = handler;
