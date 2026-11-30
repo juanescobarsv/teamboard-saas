@@ -10,5 +10,4 @@ export const PENDING_CELLS: readonly string[] = [
   "audit.read", // T18
   "billing.read", // T29
   "billing.manage", // T29
-  "ai.use", // T24
 ];

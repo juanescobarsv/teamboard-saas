@@ -56,3 +56,8 @@
 ### M06b (T22): members page and accept-invite page
 
 - `/members` (member table, role select, remove, invitations panel with copy link, invite form with seat meter and upgrade prompt, leave, owner-only delete with typed name) and `/accept-invite/[id]`. Every control is gated by `can()`; invitations are not requested without `invitation:read`, and the server already hides owner-role invitation IDs from non-owners. Sign-in and sign-up take `next` (invitation paths only) and `email`. The copied link carries `?email=` as a prefill hint only. Not done: screenshots and an e2e spec (T38 owns org-rbac).
+
+### M13 (T24 + T25): AI server endpoints
+
+- T24: `ai.draftTask` (NL task draft; `ai:use` declared, `task:create` checked in the handler; quota charged inside a savepoint so a yield-nothing call is refunded). T25: `ai.summary` NDJSON weekly summary (counts from SQL, validated items only, no-activity short circuit, replay miss is 404 with refund).
+- Security review fix: `ai.summary` also checks `ai:use` before loading input (viewers hold `board:read` but not `ai:use`); DB test pins viewer 403 with `usage_counters` and `ai_calls` untouched. The daily guard is not refunded by the savepoint (own connection); comment corrected.
