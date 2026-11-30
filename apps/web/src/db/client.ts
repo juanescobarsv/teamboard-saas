@@ -14,6 +14,13 @@ export function createDb(url: string, opts: { max?: number; connectionTimeoutMil
     max: opts.max ?? 5,
     connectionTimeoutMillis: opts.connectionTimeoutMillis,
   });
+  // An idle client the server terminates (restart, failover, DROP DATABASE ... FORCE) emits 'error'
+  // on the pool; unhandled it crashes the process. Expected shutdowns (57P01/57P02/57P03) are
+  // dropped, anything else is logged; the pool discards the dead client either way.
+  pool.on("error", (err: Error & { code?: string }) => {
+    if (err.code && ["57P01", "57P02", "57P03"].includes(err.code)) return;
+    console.error("[db] idle client error:", err.message);
+  });
   return { db: drizzle(pool, { schema }), pool };
 }
 

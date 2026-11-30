@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { count, eq } from "drizzle-orm";
 import { ROLES, type Role } from "@teamboard/shared/roles";
 import { closeDb } from "@/db/client";
+import { closeGuardDb } from "@/server/ai/budget";
 import { invitation, member, organization, session } from "@/db/schema/auth";
 import * as tenant from "@/db/schema/tenant";
 import { createAuth } from "@/server/auth/auth";
@@ -305,7 +306,9 @@ export async function buildWorld(): Promise<World> {
       await seed();
     },
     async close() {
+      // Every lazily built runtime pool must be ended before the database is dropped (force).
       await closeDb();
+      await closeGuardDb();
       await t.close();
     },
   };
