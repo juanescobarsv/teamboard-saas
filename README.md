@@ -1,25 +1,27 @@
 # TeamBoard: multi-tenant team boards with realtime sync, RBAC, billing and AI drafts
 
-Version 1.0.0 · CI, coverage and eval gates run in GitHub Actions (`.github/workflows/ci.yml`)
+![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF) ![version](https://img.shields.io/badge/version-v1.0.1-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![data](https://img.shields.io/badge/data-synthetic-lightgrey)
 
-> **Private project.** This repository is private and stays private. The live demo, https://teamboard-saas-psi.vercel.app, sits behind Vercel Deployment Protection (Vercel login required), so it is not publicly reachable. The screenshots below show it. **All data is synthetic, billing is a local fake that signs Stripe-shaped webhooks, and the deployed AI replays recordings.** Nothing is real.
+> **Private project.** This repository is private and stays private. The live demo, https://teamboard-saas-psi.vercel.app, sits behind Vercel Deployment Protection (Vercel login required), so it is not publicly reachable. The GIF, screenshots and walkthrough below show it. **All data is synthetic, billing is a local fake that signs Stripe-shaped webhooks, and the deployed AI replays recordings.** Nothing is real.
 
-![Board page, light theme, 1360 px wide: four columns of task cards with assignee, priority and due date, and a live-connection indicator](docs/screenshots/board-light-1360.png)
+![Demo, 10 seconds: the Acme owner signs in with one click, opens the replayed weekly summary of the Q4 Launch board, creates a task with the c shortcut, drafts a second task from one sentence with the AI command, and ends on the audit log.](docs/demo.gif)
+
+Static fallback: [AI task draft screenshot](docs/screenshots/demo-fallback.png). 60-second walkthrough (Playwright video, webm, two signed-in users, plan upgrade): [docs/walkthrough.webm](docs/walkthrough.webm), following [docs/demo-script.md](docs/demo-script.md).
 
 ## At a glance
 
 - **What it is:** a multi-tenant B2B kanban app (Next.js 16, Postgres, Better Auth) where organizations, invitations, four roles, a realtime board, an audit log, plan limits and AI task drafts all work end to end on synthetic data.
 - **Problem it solves:** small teams sharing one SaaS need four guarantees: nobody outside the organization can read a board, a viewer cannot edit, concurrent moves do not lose work, and a plan limit lifts exactly once after paying.
 - **Key capabilities:** two-layer tenant isolation (repository filter plus Postgres RLS); one permission matrix for owner/admin/member/viewer; optimistic board with SSE catch-up from a persisted event log; idempotent, order-independent billing webhooks; AI drafts and weekly summaries with validated output.
-- **Tech stack:** TypeScript (strict), Next.js 16, React, Postgres 17 (Neon, Docker locally), Drizzle, Better Auth with organizations, Zod, dnd-kit, cmdk, Stripe SDK (test mode, optional), Vitest, Playwright, axe, Lighthouse, pnpm, Turborepo, Vercel.
-- **Results (measured):** see [Quality](#quality). Examples: NL task creation field match 0.997 and summary faithfulness 0.988 on held-out evals; 0 leaks across 36 endpoints in the isolation suite; realtime publish-to-frame p95 478 ms locally; webhook acknowledge p95 under 5 ms locally.
-- **Status and version:** v1.0.0, deployed 2026-11-30.
+- **Tech stack:** TypeScript (strict), Next.js 16, React, multi-tenancy with Postgres 17 row-level security (RLS) (Neon, Docker locally), role-based access control (RBAC), Drizzle, Better Auth with organizations, Zod structured-output validation, server-sent events (SSE) realtime, idempotent webhooks (Stripe SDK, test mode, optional), LLM provider abstraction with replay and the `claude` CLI, LLM evaluation with held-out sets, dnd-kit, cmdk, Vitest, Playwright e2e, axe, Lighthouse, Docker Compose, GitHub Actions, pnpm, Turborepo, Vercel. Not used: vector search, embeddings, retrieval-augmented generation (RAG), Model Context Protocol (MCP), Claude Agent SDK (the Compose image ships the pgvector extension but nothing uses it, [ADR-024](docs/decisions.md)).
+- **Results (measured, 2026-11-30, details and commands in [Quality](#quality)):** natural-language task creation field match 0.997 and summary faithfulness 0.988 on held-out evals (`pnpm evals:check`); 0 leaks across 36 endpoints in the isolation suite; realtime publish-to-frame p95 478 ms locally (`pnpm measure:realtime`); webhook acknowledge p95 under 5 ms locally; Lighthouse 100 performance and accessibility on a local production build.
+- **Status and version:** v1.0.1 (documentation and demo release, 2026-11-30); the app is v1.0.0, deployed 2026-11-30.
 - **Data:** synthetic only (2 organizations, 12 users, 4 boards, 160 tasks, 600 audit events from a deterministic seed). No real customers, no real money, no emails sent.
-- **Where to look:** [Case study](docs/case-study.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions.md) · [Evals](docs/evals.md) · [Build log](docs/build-log.md)
+- **Where to look:** [Case study](docs/case-study.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions.md) · [Evals](docs/evals.md) · [Build log](docs/build-log.md) · [Demo script](docs/demo-script.md) · [`llms.txt`](llms.txt)
 
 ## Contents
 
-[Why this exists](#why-this-exists) · [Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Tenant isolation matrix](#tenant-isolation-matrix) · [Product decisions](#product-decisions-why-x-over-y) · [Tech stack](#tech-stack) · [Quality](#quality) · [Built with agents](#built-with-agents) · [Run locally](#run-locally-in-under-5-minutes) · [Trade-offs](#trade-offs-and-what-i-would-do-next) · [Author](#author)
+[Why this exists](#why-this-exists) · [Features](#features) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Tenant isolation matrix](#tenant-isolation-matrix) · [Key decisions: why X over Y](#key-decisions-why-x-over-y) · [Tech stack](#tech-stack) · [Quality](#quality) · [Built with agents](#built-with-agents) · [Run locally](#run-locally-in-under-5-minutes) · [Trade-offs](#trade-offs-and-what-i-would-do-next) · [Author](#author)
 
 ## Why this exists
 
@@ -38,71 +40,39 @@ Multi-tenant SaaS fails in a few predictable ways: a missing tenant filter leaks
 
 Light and dark, at 390 and 1360 px, are in [docs/screenshots](docs/screenshots).
 
-![Board page, dark theme, 1360 px](docs/screenshots/board-dark-1360.png)
-![Task dialog, light theme, 1360 px](docs/screenshots/task-dialog-light-1360.png)
-![Board page on a 390 px phone screen, light theme](docs/screenshots/board-light-390.png)
-![Sign-in page, light theme, 1360 px](docs/screenshots/auth-sign-in-light-1360.png)
-
-No demo GIF: it could not be recorded in the build environment. The script to record one is in [docs/demo-script.md](docs/demo-script.md).
+![Board page, light theme, 1360 px wide: four columns of task cards with assignee, priority and due date, and a live-connection indicator](docs/screenshots/board-light-1360.png)
+![Board page, dark theme, 1360 px wide: the same four columns on the dark palette](docs/screenshots/board-dark-1360.png)
+![Task dialog, light theme, 1360 px wide: title, description, assignee, priority and due date fields over the board](docs/screenshots/task-dialog-light-1360.png)
+![Board page on a 390 px phone screen, light theme: columns stacked for a narrow viewport](docs/screenshots/board-light-390.png)
+![Sign-in page, light theme, 1360 px wide: email and password form with one-click demo buttons per seeded role and a synthetic-data label](docs/screenshots/auth-sign-in-light-1360.png)
 
 ## Architecture
 
 ```mermaid
-flowchart TB
-  subgraph browser["Browser (two sessions in e2e)"]
-    ui["Server-rendered pages + client islands"]
-    engine["SyncEngine: confirmed state + pending mutations"]
-    stream["EventSource, JSON polling fallback"]
+flowchart LR
+  subgraph browser["Browser"]
+    ui["Pages and client islands"]
+    sync["SyncEngine: confirmed state plus pending moves"]
   end
-
-  subgraph web["apps/web: Next.js 16 on Vercel, Node runtime, behind Deployment Protection"]
-    app["src/app: pages, _actions/*.ts, route.ts (thin exports only)"]
-    endpoints["server/endpoints/*: defineAction, defineQuery, defineRoute"]
-    kit["server/kit: pipeline, registry, audit, limits, rate limit"]
-    auth["server/auth: Better Auth + organizations, OrgContext, HTTP allowlist"]
-    repo["server/repo: tenant-scoped repository (OrgTx only)"]
-    realtime["server/realtime: RealtimeTransport (pg-tail, memory)"]
-    billing["server/billing: BillingProvider (fake, stripe), webhook, jobs, processor"]
-    ai["server/ai: LlmProvider (replay, claude-cli, fake), validators, budget"]
-    db["db: pg pool, withOrgTx, withSystemTx, Drizzle schema"]
+  subgraph web["apps/web: Next.js 16 on Vercel (Deployment Protection ON)"]
+    api["Server actions and route handlers: auth, permission matrix, plan limits, audit"]
+    repo["Tenant-scoped repository (OrgContext from the session)"]
+    rt["RealtimeTransport (SSE, pg-tail)"]
+    bill["BillingProvider (fake or Stripe test) and webhook processor"]
+    llm["LlmProvider (replay, claude-cli, fake) with Zod validation"]
   end
-
-  subgraph shared["packages/shared (pure, no I/O)"]
-    perms["permissions matrix, roles, errors"]
-    board["board events, reducer, ordering, SyncEngine"]
-    limits["plan limits, billing state, AI schemas"]
-  end
-
-  pg[("Postgres 17: Neon pooled endpoint or Docker<br/>owner role: migrations, seed<br/>teamboard_app: runtime, RLS enforced")]
-  stripe["Stripe test mode (optional, local only)"]
-  cli["claude CLI (local and evals only)"]
-  rec["Committed recordings (replay)"]
-
-  ui --> app
-  engine --> ui
-  stream --> engine
-  stream -- "GET /api/boards/:id/events" --> app
-  app --> endpoints
-  endpoints --> kit
-  kit --> auth
-  kit --> repo
-  kit --> perms
-  kit --> limits
-  endpoints --> realtime
-  endpoints --> billing
-  endpoints --> ai
-  repo --> db
-  auth --> db
-  realtime --> repo
-  billing --> repo
-  ai --> repo
-  db --> pg
-  engine --> board
-  billing -. "stripe provider" .-> stripe
-  stripe -. "stripe listen, local only" .-> app
-  ai -. "claude-cli provider" .-> cli
-  ai --> rec
+  pg[("Postgres 17: tenant rows, board_events, audit log; RLS enforced for teamboard_app")]
+  model["Model: recorded answers on the deploy, claude CLI locally and in evals"]
+  ui -- "mutations" --> api
+  api --> repo --> pg
+  api --> bill --> repo
+  api --> llm -- "draft or summary, validated" --> model
+  api -- "board_events row in the same transaction" --> pg
+  pg -- "poll tail" --> rt -- "SSE: look again" --> sync
+  sync -- "catch up from last seq" --> api
 ```
+
+Detailed diagrams (components, data flows, data model, endpoint kit, deployment) are in [docs/architecture.md](docs/architecture.md).
 
 Key decisions (full list in [docs/decisions.md](docs/decisions.md), ADR-001 to ADR-038):
 
@@ -122,7 +92,7 @@ Real output of the isolation suite: organization B's owner calls every endpoint 
 
 Total: 36 endpoints, 0 leaks in either layer. The permission suite runs the same endpoints for 4 roles plus anonymous (expected result from `can()`), and an inventory test fails when an exported action or route is not registered or has no case.
 
-## Product decisions: why X over Y
+## Key decisions: why X over Y
 
 - **Postgres RLS plus a scoped repository, not either alone.** Each layer is tested with the other disabled, so a mistake in one does not become a leak ([ADR-015](docs/decisions.md)).
 - **SSE tail of a persisted log, not WebSockets or a hosted realtime service.** It runs on Vercel functions, reconnects from the last sequence, and falls back to polling ([ADR-012](docs/decisions.md)).
@@ -142,7 +112,7 @@ Total: 36 endpoints, 0 leaks in either layer. The permission suite runs the same
 
 ## Quality
 
-All numbers are from real runs on one Apple-silicon laptop (production build, Docker Postgres, replay AI, fake billing) unless marked otherwise. Sources: [docs/build-log.md](docs/build-log.md), [docs/evals.md](docs/evals.md).
+All numbers are from real runs on 2026-11-30 (the evals, the 931-test run and the measurements are dated in the sources below) on one Apple-silicon laptop (production build, Docker Postgres, replay AI, fake billing) unless marked otherwise. Sources: [docs/build-log.md](docs/build-log.md), [docs/evals.md](docs/evals.md).
 
 | Metric                              | Value (from real runs)                                                                                                                                                                                                  |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -155,6 +125,8 @@ All numbers are from real runs on one Apple-silicon laptop (production build, Do
 | Optimistic paint                    | p95 15 ms with the server response held 1 s (target 100 ms)                                                                                                                                                             |
 | p95 NL draft latency                | Live `claude-cli` 6.86 s (82 calls); replay on the server 4.2 ms                                                                                                                                                        |
 | Cost per request                    | Actual API spend $0. API-equivalent estimate, median: $0.000425 per NL draft, $0.008462 per weekly summary                                                                                                              |
+
+Engineering rigor in the repo: `docker-compose.yml` (local Postgres), GitHub Actions workflows [`ci.yml`](.github/workflows/ci.yml) (typecheck, lint, tests with coverage floors, build, eval gate, Playwright e2e, Lighthouse) and [`e2e-soak.yml`](.github/workflows/e2e-soak.yml), Playwright e2e specs in [`apps/web/e2e`](apps/web/e2e) run against a production build, [`SECURITY.md`](SECURITY.md), [`LICENSE`](LICENSE) (MIT) and weekly grouped Dependabot updates for npm and GitHub Actions.
 
 Limits: one held-out run per eval suite, one labeller, and the faithfulness judge is the same model family as the generator. See [docs/evals.md](docs/evals.md).
 
@@ -171,7 +143,17 @@ Details, including what did not go well: [docs/build-log.md](docs/build-log.md) 
 
 ## Run locally in under 5 minutes
 
-Requirements: Node 22, pnpm 12, Docker. No API keys needed (replay AI, fake billing). Verified in a clean worktree on 2026-11-30 (`pnpm setup` output, `/api/health` returned `{"db":"ok","rls":"enforced"}`, sign-in page 200).
+**Zero-config demo (Docker and Node only, no API keys, replay mode):**
+
+```bash
+pnpm demo        # or: node scripts/demo.mjs
+```
+
+It installs dependencies, starts Postgres with Docker Compose, builds the shared package, migrates, creates the non-owner app role, seeds the synthetic data, builds the app and serves the production build on http://localhost:3000 with replay AI, fake billing and one-click demo sign-in. Secrets are generated per run and nothing is written to `.env`. If port 5432 or 3000 is taken, set `PG_PORT` or `DEMO_PORT` (for example `PG_PORT=5439 DEMO_PORT=3055 pnpm demo`). Stop the database with `docker compose down`. Verified in a clean copy of the repository on 2026-11-30: `/api/health` returned `{"db":"ok","rls":"enforced"}` and the sign-in page returned 200.
+
+60-second walkthrough (Playwright video, 1360x820, about 5.6 MB): [docs/walkthrough.webm](docs/walkthrough.webm). To re-record the GIF and the video against a freshly seeded running demo: `pnpm exec playwright install chromium`, then `DEMO_URL=http://localhost:3000 pnpm demo:media` (pure JavaScript GIF encoding with pinned devDependencies, no ffmpeg).
+
+**Development setup.** Requirements: Node 22.12+, pnpm 12, Docker. Verified in a clean worktree on 2026-11-30 (`pnpm setup` output, `/api/health` returned `{"db":"ok","rls":"enforced"}`, sign-in page 200). One `.env` at the root configures the app, drizzle-kit and the seed script.
 
 ```bash
 pnpm install
@@ -197,4 +179,7 @@ If port 5432 is taken, set `PG_PORT` for Docker and use the same port in the two
 
 - GitHub: https://github.com/juanescobarSV
 - LinkedIn: https://www.linkedin.com/in/juanescobarsv/
-- Other projects: churn-radar (predict churn, then ask your data why); pr-review-copilot (pull request reviewer on the Claude Agent SDK with an eval suite).
+- Other portfolio projects (private repositories, access on request):
+  - [pr-review-copilot](https://github.com/juanescobarSV/pr-review-copilot): a pull request reviewer on the Claude Agent SDK and a Model Context Protocol (MCP) server, with a measured eval suite.
+  - [churn-radar](https://github.com/juanescobarSV/churn-radar): churn risk scoring and plain-language questions over synthetic support tickets, with hybrid retrieval, reranking and cited answers.
+  - [teamboard-saas](https://github.com/juanescobarSV/teamboard-saas): this project, a multi-tenant kanban SaaS with row-level security, realtime sync, idempotent billing webhooks and validated AI drafts.

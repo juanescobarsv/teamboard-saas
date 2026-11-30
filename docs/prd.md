@@ -2,7 +2,6 @@
 slug: teamboard-saas
 title: TeamBoard
 repo_layout: monorepo
-target_roles: [Full-Stack Engineer, Product Engineer]
 showcases: [multi-tenancy, rbac, realtime, billing, webhooks, performance, testing]
 status: ready
 ---

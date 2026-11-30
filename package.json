@@ -1,5 +1,32 @@
 {
   "name": "teamboard-saas",
+  "version": "1.0.1",
+  "description": "Multi-tenant B2B kanban SaaS: tenant isolation with Postgres row-level security, role-based access control, realtime sync over server-sent events, idempotent billing webhooks and LLM task drafts with validated structured output. Synthetic data.",
+  "keywords": [
+    "multi-tenancy",
+    "row-level-security",
+    "rbac",
+    "realtime",
+    "server-sent-events",
+    "webhooks",
+    "stripe",
+    "nextjs",
+    "postgres",
+    "drizzle",
+    "better-auth",
+    "zod",
+    "structured-outputs",
+    "llm-evaluation",
+    "playwright",
+    "vitest",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juanescobarsv/teamboard-saas.git"
+  },
+  "author": "Juan Escobar (https://github.com/juanescobarSV)",
+  "license": "MIT",
   "private": true,
   "packageManager": "pnpm@12.23.0",
   "engines": {
@@ -22,9 +49,14 @@
     "evals": "pnpm --filter @teamboard/web run evals",
     "evals:check": "pnpm --filter @teamboard/web run evals:check",
     "evals:record": "pnpm --filter @teamboard/web run evals:record",
-    "measure:realtime": "pnpm --filter @teamboard/web run measure:realtime"
+    "measure:realtime": "pnpm --filter @teamboard/web run measure:realtime",
+    "demo": "node scripts/demo.mjs",
+    "demo:media": "node scripts/capture-demo.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "gifenc": "1.0.3",
+    "pngjs": "7.0.0",
     "prettier": "^3.10.1",
     "turbo": "^2.11.13",
     "typescript": "5.9.3"

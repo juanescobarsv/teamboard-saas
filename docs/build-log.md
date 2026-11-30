@@ -2,7 +2,7 @@
 
 ## 2026-11-29 Stage A: scaffold (/scaffold-project prds/03-teamboard-saas.md)
 
-- Market scan: market-researcher wrote factory registry/market/2026-11-29.md (Full-Stack / Product Engineer). Evidence is thin (2 opened postings, neither US-remote); realtime, audit log, shortcuts and plan limits are framed as differentiators, not demand. Versions unchanged from 11-28 except the new auth/billing/realtime packages.
+- Market scan: market-researcher wrote factory registry/market/2026-11-29.md. Evidence is thin (2 opened postings, neither US-remote); realtime, audit log, shortcuts and plan limits are framed as differentiators, not demand. Versions unchanged from 11-28 except the new auth/billing/realtime packages.
 - PRD: architect expanded the starter PRD into the full template (A1-A12), status ready, copied to docs/prd.md.
 - Repo: pnpm + Turborepo monorepo (apps/web Next.js 16.4.6, packages/shared with plan limits), based on the churn-radar scaffold. Agents, build/enhance skills and GitHub templates copied from the factory. Precision Console: docs/design.md + apps/web/src/app/tokens.css, Geist via next/font.
 - Env: .env.example committed; ANTHROPIC_API_KEY_DEMO injected; Neon project created (DATABASE_URL in .env, never printed); BETTER_AUTH_SECRET generated locally.
@@ -188,3 +188,11 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 
 - README rewritten from the factory template (private and synthetic labels, verified 5-command run, product decisions, isolation matrix from the T05 suite output, Quality table from this log and docs/evals.md). `docs/case-study.md` added; `docs/evals.md` checked against the committed results (no change needed); `docs/architecture.md` header no longer says "design to be built". No demo GIF could be recorded, so `docs/demo-script.md` holds the script.
 - Run locally verified in a clean worktree against a fresh Docker Postgres: `pnpm setup` seeded 12 users, 2 organizations, 4 boards, 160 tasks; `/api/health` returned `{"db":"ok","rls":"enforced"}`. Isolation, permission and inventory suites: 157 tests passed.
+
+## Polish: README and discoverability (v1.0.1)
+
+- Docs and assets only; no application behaviour or API changed. README rewritten to the factory template: At a glance with tech-stack keywords (only terms the code implements; vector search, retrieval-augmented generation, MCP and the Claude Agent SDK are listed as not used, and the unused pgvector extension in the Compose image is called out, ADR-024), inline compact Mermaid data-flow diagram (detailed ones stay in `docs/architecture.md`), "Key decisions: why X over Y" (5 entries, ADRs linked), descriptive alt text on every image, Author section with the other portfolio projects. Target job roles removed from `docs/prd.md` front matter and from this log.
+- Demo: `pnpm demo` (`scripts/demo.mjs`, ADR-040): Docker and Node only, no API keys, no `.env`; per-run secrets, pinned `SEED_REFERENCE_DATE`, raised sign-in rate limit. Verified in a clean copy of the repo: `/api/health` returned `{"db":"ok","rls":"enforced"}`. `scripts/capture-demo.mjs` (pinned devDependencies `@playwright/test`, `gifenc`, `pngjs`) produced `docs/demo.gif` (190 KB, 9.8 s), `docs/screenshots/demo-fallback.png` and `docs/walkthrough.webm` (5.6 MB, 58 s) from the production build in replay mode.
+- Finding while recording: the replayed weekly summary is keyed on board content and window, so it only matched at about 12:00 UTC until `SEED_REFERENCE_DATE` was pinned, and it only matches a board nobody has changed; the script shows the summary first and the demo script says to reseed before re-recording.
+- Added `LICENSE` (MIT), `SECURITY.md`, `.github/dependabot.yml` (npm and github-actions, weekly, grouped), `llms.txt`, package.json description, keywords, repository, author, license and version 1.0.1. CLAUDE.md synced with the operating protocol and token-efficiency section; `docs/operating-protocol.md` copied from the factory and `docs/decision-log.tsv` created (header only).
+- Numbers in the README are unchanged from the v1.0.0 runs of 2026-11-30; none were re-measured.

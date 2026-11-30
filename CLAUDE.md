@@ -15,3 +15,8 @@ Log every phase to docs/build-log.md; record decisions in docs/decisions.md (ADR
 - AI goes through `LlmProvider` (`replay` deployed, `claude-cli` local/evals, `api`, `fake` tests). Task text is untrusted input; structured outputs are validated with Zod.
 - `DEMO_MODE` enables one-click seeded sign-in. It must never be on for an unprotected deployment. All data is synthetic; say so in the UI and README.
 - Monorepo: one `.env` at the repo root (loaded by `src/lib/root-env.ts`).
+
+## Operating protocol (always on)
+
+@docs/operating-protocol.md
+Token efficiency: keep reports short (at most 15 lines), delegate heavy reading to subagents, test the affected scope per task and the full suite once per wave, do not re-plan on resume (rebuild state from the branch ledger and docs/decision-log.tsv).
