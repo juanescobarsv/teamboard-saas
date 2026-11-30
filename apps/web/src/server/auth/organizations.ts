@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, gt, sql } from "drizzle-orm";
 import { ROLES, type Role } from "@teamboard/shared/roles";
 import type { Tx } from "@/db/tx";
-import { member, organization, session } from "@/db/schema/auth";
+import { invitation, member, organization, session, user } from "@/db/schema/auth";
 
 /**
  * The only code outside Better Auth that touches the organization, member and session tables
@@ -100,4 +100,218 @@ export async function deleteOrganization(tx: Tx, organizationId: string): Promis
     .set({ activeOrganizationId: null })
     .where(eq(session.activeOrganizationId, organizationId));
   await tx.delete(organization).where(eq(organization.id, organizationId));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Members and invitations (T12). Auth tables carry no RLS, so every query here filters by
+// `organizationId` explicitly; callers pass the organization of their `OrgContext`.
+// ---------------------------------------------------------------------------------------------
+
+export type MemberRow = {
+  userId: string;
+  name: string;
+  email: string;
+  role: Role;
+  joinedAt: Date;
+};
+
+export type InvitationRow = {
+  id: string;
+  organizationId: string;
+  email: string;
+  role: Role;
+  status: string;
+  expiresAt: Date;
+  createdAt: Date;
+  inviterId: string;
+};
+
+/** Serializes membership changes of one organization (invites, role changes, removals, accepts). */
+export async function lockOrganization(tx: Tx, organizationId: string): Promise<boolean> {
+  const res = await tx.execute(
+    sql`select id from organization where id = ${organizationId} for update`,
+  );
+  return res.rows.length > 0;
+}
+
+export async function listMembers(tx: Tx, organizationId: string): Promise<MemberRow[]> {
+  const rows = await tx
+    .select({
+      userId: user.id,
+      name: user.name,
+      email: user.email,
+      role: member.role,
+      joinedAt: member.createdAt,
+    })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(eq(member.organizationId, organizationId))
+    .orderBy(member.createdAt, user.id);
+  return rows.flatMap((r) => {
+    const role = toRole(r.role);
+    return role ? [{ ...r, role }] : [];
+  });
+}
+
+export async function countMembers(tx: Tx, organizationId: string): Promise<number> {
+  const [row] = await tx
+    .select({ n: count() })
+    .from(member)
+    .where(eq(member.organizationId, organizationId));
+  return row?.n ?? 0;
+}
+
+export async function countOwners(tx: Tx, organizationId: string): Promise<number> {
+  const [row] = await tx
+    .select({ n: count() })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.role, "owner")));
+  return row?.n ?? 0;
+}
+
+const pendingUnexpired = (organizationId: string) =>
+  and(
+    eq(invitation.organizationId, organizationId),
+    eq(invitation.status, "pending"),
+    gt(invitation.expiresAt, sql`now()`),
+  );
+
+/** Seats in use: members plus pending, unexpired invitations. */
+export async function countSeats(tx: Tx, organizationId: string): Promise<number> {
+  const [row] = await tx
+    .select({ n: count() })
+    .from(invitation)
+    .where(pendingUnexpired(organizationId));
+  return (await countMembers(tx, organizationId)) + (row?.n ?? 0);
+}
+
+const toInvitation = (r: typeof invitation.$inferSelect): InvitationRow | null => {
+  const role = toRole(r.role ?? "");
+  return role ? { ...r, role } : null;
+};
+
+export async function listPendingInvitations(
+  tx: Tx,
+  organizationId: string,
+): Promise<InvitationRow[]> {
+  const rows = await tx
+    .select()
+    .from(invitation)
+    .where(pendingUnexpired(organizationId))
+    .orderBy(invitation.createdAt, invitation.id);
+  return rows.flatMap((r) => toInvitation(r) ?? []);
+}
+
+export async function hasPendingInvitationFor(
+  tx: Tx,
+  organizationId: string,
+  email: string,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: invitation.id })
+    .from(invitation)
+    .where(and(pendingUnexpired(organizationId), eq(sql`lower(${invitation.email})`, email)))
+    .limit(1);
+  return Boolean(row);
+}
+
+export async function isMemberEmail(
+  tx: Tx,
+  organizationId: string,
+  email: string,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: member.id })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(and(eq(member.organizationId, organizationId), eq(sql`lower(${user.email})`, email)))
+    .limit(1);
+  return Boolean(row);
+}
+
+export async function createInvitation(
+  tx: Tx,
+  input: { organizationId: string; inviterId: string; email: string; role: Role; ttlHours: number },
+): Promise<{ id: string; expiresAt: Date }> {
+  const id = randomUUID();
+  const expiresAt = new Date(Date.now() + input.ttlHours * 3600_000);
+  await tx.insert(invitation).values({
+    id,
+    organizationId: input.organizationId,
+    email: input.email,
+    role: input.role,
+    status: "pending",
+    expiresAt,
+    inviterId: input.inviterId,
+  });
+  return { id, expiresAt };
+}
+
+/** Reads one invitation; `lock` takes a row lock so concurrent accepts and revokes serialize. */
+export async function findInvitation(
+  tx: Tx,
+  invitationId: string,
+  opts: { organizationId?: string; lock?: boolean } = {},
+): Promise<InvitationRow | null> {
+  const where = opts.organizationId
+    ? and(eq(invitation.id, invitationId), eq(invitation.organizationId, opts.organizationId))
+    : eq(invitation.id, invitationId);
+  const q = tx.select().from(invitation).where(where).limit(1);
+  const [row] = opts.lock ? await q.for("update") : await q;
+  return row ? toInvitation(row) : null;
+}
+
+export const isInvitationOpen = (inv: InvitationRow, now = new Date()): boolean =>
+  inv.status === "pending" && inv.expiresAt.getTime() > now.getTime();
+
+export async function setInvitationStatus(
+  tx: Tx,
+  invitationId: string,
+  status: "accepted" | "revoked",
+): Promise<void> {
+  await tx.update(invitation).set({ status }).where(eq(invitation.id, invitationId));
+}
+
+export async function addMember(
+  tx: Tx,
+  input: { organizationId: string; userId: string; role: Role },
+): Promise<void> {
+  await tx.insert(member).values({ id: randomUUID(), ...input });
+}
+
+export async function findMember(
+  tx: Tx,
+  organizationId: string,
+  userId: string,
+): Promise<{ id: string; role: Role } | null> {
+  const [row] = await tx
+    .select({ id: member.id, role: member.role })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+    .limit(1);
+  const role = row ? toRole(row.role) : null;
+  return row && role ? { id: row.id, role } : null;
+}
+
+export async function setMemberRole(
+  tx: Tx,
+  organizationId: string,
+  userId: string,
+  role: Role,
+): Promise<void> {
+  await tx
+    .update(member)
+    .set({ role })
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)));
+}
+
+/** Deletes the membership and points the user's sessions away from this organization. */
+export async function deleteMember(tx: Tx, organizationId: string, userId: string): Promise<void> {
+  await tx
+    .delete(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)));
+  await tx
+    .update(session)
+    .set({ activeOrganizationId: null })
+    .where(and(eq(session.userId, userId), eq(session.activeOrganizationId, organizationId)));
 }

@@ -275,6 +275,7 @@ Order: T01 to T11. If the orchestrator wants to shorten it, two pairs are parall
   2. `audit.boardActivity` (every role), board-scoped, latest 50; exported `ActivityFeed` component for the board page.
   3. The page shows actor, action, target, change summary, request ID and time (Geist Mono for IDs and times). Member and viewer get the 404 page.
   4. Filters are not built (A12 cut 3). Cases registered. Screenshots light and dark.
+  5. Security (T12 review): an owner-role `invitation.created` row's `targetId` is the accept capability; hide it from non-owners in `audit.list`. Any `email_outbox` reader needs the same rule.
 
 ### T19 Eval datasets v1 (eval-engineer)
 

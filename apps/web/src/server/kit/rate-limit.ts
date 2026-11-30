@@ -4,8 +4,10 @@ import { getDb, type Db } from "@/db/client";
 
 /**
  * Fixed-window counter in Postgres (`rate_limits`, one atomic upsert shared by every instance).
- * Call number `limit + 1` inside the window throws `RateLimited`. Runs on its own connection, not
- * the caller's transaction, so a rolled-back request still counts.
+ * Call number `limit + 1` inside the window throws `RateLimited`. By default it runs on its own
+ * connection, so a rolled-back request still counts. A caller may pass its own `tx` (as
+ * `members.invite` does): the counter then commits or rolls back with that transaction, so only
+ * requests that commit count.
  */
 export async function rateLimit(
   key: string,

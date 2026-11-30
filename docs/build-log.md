@@ -13,6 +13,7 @@
 
 - Architect wrote docs/architecture.md, docs/plan.md (40 tasks, self-critique included) and ADR-012..028. Attempts 1-6 of the supervised headless run ended on the 5-hour usage limit before anything was committed; attempt 7 committed the plan.
 - Scheduling: the 20-PR merge map (ADR-029). Foundation = M01-M05 sequential; fan-out waves follow the DAG.
+- T12: nine members/invitations endpoints; invites rate limited on the invite transaction (own-connection counter starves a size-5 pool under a 20-way race); membership changes serialize on the organization row lock and re-read the caller role under it; `member.create` stays pending (invites use `invitation.create`).
 
 ### Branch ledger
 

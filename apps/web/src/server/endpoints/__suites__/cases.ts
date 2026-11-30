@@ -1,3 +1,4 @@
+import type { ErrorCode } from "@teamboard/shared/errors";
 import type { World } from "./harness";
 
 /**
@@ -9,13 +10,25 @@ import type { World } from "./harness";
  */
 export type IsolationExpectation = "not_found" | "empty" | "own_only" | "public";
 
-export type Case = {
+type CaseBase = {
   /** Valid input built from organization `a`'s IDs (`w.a.*`). Organization `b`'s owner replays it. */
   input: (w: World) => unknown;
-  isolation: IsolationExpectation;
   /** Extra assertions for endpoints the generic suites cannot call (public routes). */
   check?: (w: World) => Promise<void>;
 };
+
+export type Case = CaseBase &
+  (
+    | { isolation: Exclude<IsolationExpectation, "own_only"> }
+    | {
+        isolation: "own_only";
+        /**
+         * Error codes besides success that are acceptable, for endpoints whose own organization's
+         * state (a full plan, the last owner) makes the replayed call fail by design.
+         */
+        alsoAllow?: ErrorCode[];
+      }
+  );
 
 export type CaseGroup = { group: string; cases: Record<string, Case> };
 

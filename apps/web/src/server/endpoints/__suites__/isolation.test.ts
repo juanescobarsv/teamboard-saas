@@ -83,7 +83,8 @@ describe.skipIf(!dbAvailable)(
           if (c.isolation === "not_found") {
             expect(res).toMatchObject({ ok: false, error: { code: "not_found" } });
           } else if (c.isolation === "own_only") {
-            expect(res.ok, JSON.stringify(res)).toBe(true);
+            const allowed = !res.ok && (c.alsoAllow ?? []).includes(res.error.code);
+            expect(res.ok || allowed, JSON.stringify(res)).toBe(true);
           } else if (c.isolation === "empty") {
             expect(res.ok && emptyish(res.data), JSON.stringify(res)).toBe(true);
           }
