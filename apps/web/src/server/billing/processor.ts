@@ -188,7 +188,22 @@ export function billingJobHandler(provider?: BillingProvider): JobHandler {
   };
 }
 
-/** Drains due billing jobs. Triggers: `after()` of a webhook, the next webhook, page load, "Retry". */
+let drainQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Drains due billing jobs. Triggers: `after()` of a webhook, the next webhook, page load, "Retry".
+ *
+ * Drains of one process run one at a time. Every delivery schedules a drain, so a burst would
+ * otherwise start many at once, and each holds a pooled connection while it waits for the
+ * organization's advisory lock; the drain that holds the lock needs a connection of its own (the
+ * fake provider reads its state through the same pool), and once the waiters fill the pool nothing
+ * can finish. A drain that waits here holds no connection, and the one running claims everything
+ * that is due, so the later ones usually find nothing left to do.
+ */
 export function drainBillingJobs(provider?: BillingProvider, now?: () => Date) {
-  return runDueJobs({ [BILLING_JOB_KIND]: billingJobHandler(provider) }, { now });
+  const run = drainQueue.then(() =>
+    runDueJobs({ [BILLING_JOB_KIND]: billingJobHandler(provider) }, { now }),
+  );
+  drainQueue = run.catch(() => undefined);
+  return run;
 }

@@ -1,0 +1,16 @@
+{
+  "name": "lifecycle",
+  "description": "Checkout, then cancel at period end, a failed payment, and the subscription ending. Each step is something the provider does on its own; the events it emits are delivered later and in any order.",
+  "steps": ["checkout", "cancel_at_period_end", "payment_failed", "delete"],
+  "events": [
+    "checkout.session.completed",
+    "customer.subscription.created",
+    "invoice.paid",
+    "customer.subscription.updated",
+    "invoice.payment_failed",
+    "customer.subscription.updated",
+    "customer.subscription.deleted"
+  ],
+  "final": { "status": "canceled", "plan": "free", "cancelAtPeriodEnd": false },
+  "shuffles": { "firstSeed": 1, "count": 24 }
+}
