@@ -8,7 +8,7 @@ import { createTeamboardMcp } from "@/server/mcp/server";
 import { isObj, parseJson, parseResult, runLines, usageOf } from "../claude-cli";
 import {
   AGENT_MAX_OUTPUT_TOKENS,
-  AGENT_MODEL,
+  AGENT_MODELS,
   BOARD_PLACEHOLDER,
   FEATURE_TOOLS,
 } from "../prompts/agent";
@@ -26,6 +26,8 @@ export type AgentRunInput = {
   boardId?: string;
   provider: LlmProvider;
   maxToolCalls?: number;
+  /** Live model override (evals compare models); default `AGENT_MODELS[feature]`. */
+  model?: string;
   signal?: AbortSignal;
 };
 
@@ -36,6 +38,8 @@ export type AgentRunResult = {
   model: string;
   latencyMs: number;
   calls: readonly ToolCallRecord[];
+  /** `total_cost_usd` as the CLI reports it (API-equivalent); null when the provider reports none. */
+  costUsd: number | null;
 };
 
 export type CliAgentConfig = {
@@ -81,7 +85,7 @@ async function runInProcess(input: AgentRunInput, cap: number): Promise<AgentRun
   const allowed = new Set<string>(FEATURE_TOOLS[input.feature]);
   const res = await input.provider.generate({
     feature: input.feature,
-    model: AGENT_MODEL,
+    model: AGENT_MODELS[input.feature],
     system: input.system,
     user: input.user,
     maxOutputTokens: AGENT_MAX_OUTPUT_TOKENS,
@@ -109,14 +113,16 @@ async function runInProcess(input: AgentRunInput, cap: number): Promise<AgentRun
     model: res.model,
     latencyMs: res.latencyMs,
     calls: mcp.recorder.calls(),
+    costUsd: null,
   };
 }
 
 /**
  * Flags of a live agent run, checked against `claude --help` (Claude Code 2.1.332): `--tools ""`
  * removes every built-in tool (no Bash, no file access); `--allowedTools` lists only this
- * feature's read-only MCP tools; `--strict-mcp-config` loads nothing but the config given; the
- * turn cap is the tool-call cap plus the final answer.
+ * feature's read-only MCP tools; `--strict-mcp-config` loads nothing but the config given;
+ * `--setting-sources ""` keeps the operator's user settings, CLAUDE.md and plugin hooks out of the
+ * request; the turn cap is the tool-call cap plus the final answer.
  */
 export function buildAgentArgs(opts: {
   feature: AgentFeature;
@@ -125,7 +131,7 @@ export function buildAgentArgs(opts: {
   maxToolCalls: number;
   model?: string;
 }): string[] {
-  const model = opts.model ?? AGENT_MODEL;
+  const model = opts.model ?? AGENT_MODELS[opts.feature];
   if (!(LLM_MODELS as readonly string[]).includes(model)) throw new Error(`unknown model ${model}`);
   return [
     "-p",
@@ -138,6 +144,8 @@ export function buildAgentArgs(opts: {
     "--mcp-config",
     opts.mcpConfig,
     "--strict-mcp-config",
+    "--setting-sources",
+    "",
     "--system-prompt",
     opts.system,
     "--no-session-persistence",
@@ -165,12 +173,15 @@ const textOf = (content: unknown): unknown => {
 /** Live path: `claude -p` with the stdio MCP server; tool calls are recorded from its event stream. */
 async function runCli(input: AgentRunInput, cap: number, cfg: CliAgentConfig): Promise<AgentRunResult> {
   const started = Date.now();
-  const token = mintLaunchToken(input.ctx, cfg.secret);
+  const timeoutMs = cfg.timeoutMs ?? AGENT_CLI_TIMEOUT_MS;
+  // The token only has to outlive the run.
+  const token = mintLaunchToken(input.ctx, cfg.secret, { ttlSeconds: Math.ceil(timeoutMs / 1000) + 60 });
   const args = buildAgentArgs({
     feature: input.feature,
     system: input.system,
     mcpConfig: mcpConfigFor(token, "pnpm", cfg.webDir),
     maxToolCalls: cap,
+    model: input.model,
   });
   const user = input.user.replaceAll(BOARD_PLACEHOLDER, input.boardId ?? "");
   const abort = new AbortController();
@@ -178,13 +189,13 @@ async function runCli(input: AgentRunInput, cap: number, cfg: CliAgentConfig): P
   const recorder = new ToolCallRecorder();
   const pending = new Map<string, { tool: string; args: unknown }>();
   let uses = 0;
-  let final: { text?: string; usage?: LlmUsage; model?: string } | undefined;
+  let final: { text?: string; usage?: LlmUsage; model?: string; costUsd: number | null } | undefined;
 
   for await (const line of runLines(
     cfg.path || process.env.CLAUDE_CLI_PATH?.trim() || "claude",
     args,
     user,
-    cfg.timeoutMs ?? AGENT_CLI_TIMEOUT_MS,
+    timeoutMs,
     abort.signal,
   )) {
     const ev = parseJson(line);
@@ -219,16 +230,22 @@ async function runCli(input: AgentRunInput, cap: number, cfg: CliAgentConfig): P
       }
     } else if (ev.type === "result") {
       const parsed = parseResult(ev);
-      final = { text: parsed.text, usage: parsed.usage ?? usageOf(ev.usage), model: parsed.model };
+      final = {
+        text: parsed.text,
+        usage: parsed.usage ?? usageOf(ev.usage),
+        model: parsed.model,
+        costUsd: typeof ev.total_cost_usd === "number" ? ev.total_cost_usd : null,
+      };
     }
   }
   if (!final?.text?.trim()) throw new LlmError("unparsable", "agent produced no answer");
   return {
     text: final.text,
     usage: final.usage ?? { inputTokens: 0, outputTokens: 0 },
-    model: final.model ?? AGENT_MODEL,
+    model: final.model ?? input.model ?? AGENT_MODELS[input.feature],
     latencyMs: Date.now() - started,
     calls: recorder.calls(),
+    costUsd: final.costUsd,
   };
 }
 

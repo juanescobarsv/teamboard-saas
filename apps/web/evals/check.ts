@@ -1,8 +1,12 @@
 /**
  * Score gate (`pnpm evals:check`): the latest committed held-out run of each suite must meet
  * every PRD target, carry the current dataset hash and have no errored cases. Fake runs are
- * never compared.
+ * never compared. The agent evals are gated by `agent/check.ts`.
  */
+import { AGENT_TARGETS, checkAgentResults } from "./agent/check";
+import { loadAgentDataset } from "./agent/dataset";
+import { AGENT_RESULTS_DIR, readAgentResults } from "./agent/results";
+import { promptHash } from "./agent/run";
 import { loadDataset } from "./dataset";
 import { readRuns, RESULTS_DIR } from "./runner/results";
 import type { RunResult } from "./runner/types";
@@ -75,16 +79,23 @@ export function checkScores({ runs, targets, required, datasetHash }: CheckInput
   return { ok: failures.size === 0, failures: [...failures], warnings: [...warnings], passes };
 }
 
-export function main(dir: string = RESULTS_DIR, log = console.log): number {
+export function main(dir: string = RESULTS_DIR, log = console.log, agentDir = AGENT_RESULTS_DIR): number {
   const outcome = checkScores({
     runs: readRuns(dir),
     targets: TARGETS,
     required: REQUIRED,
     datasetHash: loadDataset().hash,
   });
-  for (const p of outcome.passes) log(`pass  ${p}`);
+  const agents = checkAgentResults({
+    results: readAgentResults(agentDir),
+    targets: AGENT_TARGETS,
+    datasetHash: loadAgentDataset().hashes.heldout,
+    promptHash: promptHash(),
+  });
+  const ok = outcome.ok && agents.failures.length === 0;
+  for (const p of [...outcome.passes, ...agents.passes]) log(`pass  ${p}`);
   for (const w of outcome.warnings) log(`warn  ${w}`);
-  for (const f of outcome.failures) log(`FAIL  ${f}`);
-  log(outcome.ok ? "evals:check passed" : "evals:check failed");
-  return outcome.ok ? 0 : 1;
+  for (const f of [...outcome.failures, ...agents.failures]) log(`FAIL  ${f}`);
+  log(ok ? "evals:check passed" : "evals:check failed");
+  return ok ? 0 : 1;
 }

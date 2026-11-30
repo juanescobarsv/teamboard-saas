@@ -20,6 +20,7 @@
     "setup": "tsx scripts/setup.ts",
     "evals": "tsx scripts/evals.ts",
     "evals:check": "tsx scripts/evals-check.ts",
+    "evals:agent": "tsx scripts/evals-agent.ts",
     "evals:record": "tsx scripts/record-llm.ts",
     "measure:realtime": "tsx scripts/measure-realtime.ts"
   },

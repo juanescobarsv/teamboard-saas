@@ -6,7 +6,7 @@ import { dbAvailable } from "@/test/db-harness";
 import { fulfilled, raceN, rejected } from "@/test/race";
 import { buildWorld, type World } from "@/server/endpoints/__suites__/harness";
 import { PlanLimitReached } from "@/server/kit/limits";
-import { authorizeAiCall, closeGuardDb, consumeDailyGuard, DailyGuardExhausted } from "./budget";
+import { authorizeAiCall, closeGuardDb, consumeDailyGuard, dailyGuardUsed, DailyGuardExhausted } from "./budget";
 import { recordAiCall } from "./calls";
 
 const LIMIT = PLAN_LIMITS.free.aiActionsPerMonth;
@@ -125,6 +125,7 @@ describe.skipIf(!dbAvailable)("AI budget and ai_calls against Postgres", () => {
     const results = await raceN(12, () => consumeDailyGuard("app", 5));
     expect(fulfilled(results)).toHaveLength(5);
     expect(await daily("app")).toBe(5);
+    expect(await dailyGuardUsed("app")).toBe(5);
   });
 
   it("recordAiCall writes one row for the caller's organization with cost and no prompt text", async () => {

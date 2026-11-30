@@ -95,7 +95,7 @@ async function scripted(feature: AgentFeature, ctx: OrgContext, boardId: string)
   }
   const calls = mcp.recorder.calls();
   const bytes = calls.reduce((n, c) => n + c.resultDigest.bytes, 0);
-  return { text: JSON.stringify(final), usage: { inputTokens: Math.ceil(bytes / 4), outputTokens: Math.ceil(JSON.stringify(final).length / 4) }, model: "scripted", latencyMs: 0, calls };
+  return { text: JSON.stringify(final), usage: { inputTokens: Math.ceil(bytes / 4), outputTokens: Math.ceil(JSON.stringify(final).length / 4) }, model: "scripted", latencyMs: 0, calls, costUsd: null };
 }
 
 const swapBoard = (v: unknown, boardId: string | undefined): unknown => {

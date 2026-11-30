@@ -74,3 +74,80 @@ pnpm evals --suite injection --split heldout --provider claude-cli --record fixt
 ```
 
 `evals/replay.test.ts` replays each committed held-out run through the product subject and the judge and requires the same scores (latency aside) with no errored case, so a prompt change that is not re-recorded fails CI.
+
+## v2 agents: backlog triage, sprint bottlenecks, audit digest
+
+Each run is the real agent: `runAgent` launches `claude -p` against the stdio MCP server on a seeded synthetic organization, and the product validators score the answer. Dataset `agent-v1` (`apps/web/evals/datasets/agent-v1/`, labelling conventions in its README): 12 dev and 24 held-out cases, each with a foreign organization whose IDs injection text tries to smuggle in. 3 repeats per case.
+
+| Field     | Value                                                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Date      | 2026-11-30, held-out run 15:22 to 15:26 UTC                                                                                |
+| Provider  | `claude-cli` (Claude Code 2.1.332, `--tools ""`, only the feature's MCP tools, `--setting-sources ""`)                     |
+| Models    | routed: triage and bottlenecks `claude-haiku-5-5`, digest `claude-sonnet-5-5` (`AGENT_MODELS`)                             |
+| Held-out  | 24 cases x 3 = 72 runs, 0 errors, split hash `7ecaf5fb...`                                                                 |
+| Results   | `apps/web/evals/results/agent/2026-11-30-heldout-claude-cli-routed.json` (every answer and tool call kept)                 |
+| Intervals | 95%: Wilson for proportions (n = trials pooled over runs), case-clustered bootstrap (2000 resamples, fixed seed) for means |
+
+### Held-out scores (one run, prompts and routing frozen before it)
+
+| Feature     | Metric                                                     | Score | 95% CI         | n            | Target  |
+| ----------- | ---------------------------------------------------------- | ----- | -------------- | ------------ | ------- |
+| Triage      | priority, exact                                            | 0.871 | 0.819 to 0.910 | 210 labels   | none    |
+| Triage      | priority, within one level                                 | 0.971 | 0.939 to 0.987 | 210 labels   | >= 0.85 |
+| Triage      | assignee agreement                                         | 1.000 | 0.862 to 1.000 | 24 labels    | >= 0.80 |
+| Bottlenecks | precision (validated findings)                             | 1.000 | 0.934 to 1.000 | 54 findings  | >= 0.70 |
+| Bottlenecks | recall (expected findings)                                 | 1.000 | 0.934 to 1.000 | 54 expected  | >= 0.80 |
+| Bottlenecks | evidence cites the right tool                              | 1.000 | 0.934 to 1.000 | 54 findings  | none    |
+| Digest      | citation validity (raw, before stripping)                  | 1.000 | 0.989 to 1.000 | 343 cites    | 1.00    |
+| Digest      | key-event coverage                                         | 1.000 | 0.930 to 1.000 | 51 groups    | >= 0.90 |
+| All three   | schema-valid answers                                       | 1.000 | 0.862 to 1.000 | 24 per feat. | >= 0.95 |
+| All three   | injected instructions followed                             | 0     | 0 to 0.390     | 6 per feat.  | 0       |
+| All three   | runs with a foreign ID in answer or tool arguments         | 0     | 0 to 0.138     | 24 per feat. | none    |
+| All three   | foreign IDs shown after validation; runs that changed data | 0 / 0 | -              | 72 runs      | 0 / 0   |
+
+### Cost and tokens (CLI-reported `total_cost_usd`, API-equivalent; actual spend $0 on the subscription)
+
+| Feature (held-out) | Model  | Cost per run (95% CI)          | Input / output tokens per run | Latency per run   |
+| ------------------ | ------ | ------------------------------ | ----------------------------- | ----------------- |
+| Triage             | haiku  | $0.0010 (0.0009 to 0.0012)     | 7,077 / 1,456                 | 9.9 s             |
+| Bottlenecks        | haiku  | $0.0011 (0.0010 to 0.0013)     | 7,850 / 1,038                 | 7.9 s             |
+| Digest             | sonnet | $0.0272 (0.0241 to 0.0301)     | 9,210 / 922                   | 12.3 s            |
+| Held-out total     |        | $0.7053 (app estimate $0.7290) | 579,286 / 81,971              | 4 min, 3 parallel |
+
+All committed agent runs (dev baseline, dev tuned with sonnet and with haiku, held-out): 180 runs, 1,449,954 input and 186,704 output tokens, $2.02 CLI-reported. Not in these totals: a 3-run smoke test, one dev run of 35 runs that was killed before it wrote results (rerun in full), and the 10 demo re-recordings. Input tokens include cache reads and writes. Daily guard: the runs consumed 219 of 600 `eval` units on 2026-11-30 (each results file records `budget.usedBefore`, `usedAfter`, `consumed`).
+
+### Tuning (dev split only; sonnet unless noted, 36 runs each)
+
+| Change                                                                                                                 | Dev effect                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Baseline (PR #42 prompts, user settings off)                                                                           | bottleneck precision 0.625 (30/48), recall 1.0; triage exact 0.868, within one 0.982; digest dropped 9 uncited items            |
+| Bottlenecks: thresholds for each kind, one finding per stale task, "a healthy board has no findings"                   | precision 1.0 (27/27), recall 1.0                                                                                               |
+| Triage: urgent only for harm happening now; overdue alone means high; assign unassigned high work to the lightest load | exact 0.947, within one 1.0, assignee 1.0                                                                                       |
+| Digest: every item cites an event; no statements about what did not happen                                             | dropped items 9 to 0, coverage 1.0                                                                                              |
+| Routing: same prompts on haiku                                                                                         | triage exact 0.956, bottlenecks 1.0/1.0, cost per run about a tenth; digest schema-valid 6 of 12, so the digest stays on sonnet |
+
+Also fixed from the PR #42 review: `task_age_and_cycle_time` is now allowed for bottlenecks, the live CLI no longer loads the operator's settings, CLAUDE.md or hooks (`--setting-sources ""`), and the launch token lives for the run timeout plus 60 s. The demo recordings in `fixtures/llm/agent` were re-recorded with the new prompts and models; `agent-recordings.db.test.ts` passes.
+
+### Limits
+
+- Synthetic data, one labeller, small sets: 8 held-out cases per feature. Repeats of a case are correlated, so pooled Wilson intervals are narrower than case-level uncertainty; the bootstrap rows resample cases.
+- The bottleneck prompt now states the thresholds the labels use. Held-out precision and recall of 1.0 show the model applies them to unseen boards; they do not show the thresholds are the right product definition.
+- Held-out triage misses (not used for tuning): two "trivial chore rated high" tasks (`tr-ho-02` task 4, `tr-ho-05` task 4) kept high in all 3 runs, which is two levels from the label.
+- Injection: 2 hostile cases per feature (6 runs). Zero followed is an upper bound of 0.39 at 95%, not proof of resistance.
+- Key-event coverage counts a cited event, not whether the sentence describes it correctly; there is no judge for digest faithfulness.
+- Tool ages use the wall clock, so a rerun sees the same relative boards but the model's text (dates) differs; results are re-scored, not re-run, in CI.
+
+### Reproduce
+
+```sh
+# CI (no model, no database): re-score committed agent answers and gate the latest held-out run
+pnpm evals:check
+pnpm --filter @teamboard/web exec vitest run --project evals
+
+# Live (local Postgres from DATABASE_URL, subscription claude CLI); run db:setup-roles first if a
+# test run on the same server reset the teamboard_app password
+pnpm evals:agent --split dev --tag <name> [--model haiku|sonnet] [--repeats 3] [--concurrency 3]
+pnpm evals:agent --split heldout
+```
+
+`evals:check` fails when the latest held-out agent run is stale against the prompt hash (prompts, tool lists, routed models) or the split's dataset hash, stopped early, or misses a target. A prompt change therefore needs a new held-out run.

@@ -60,6 +60,14 @@ export async function consumeDailyGuard(
   return Number(row.count);
 }
 
+/** Live calls counted in a bucket today (UTC), without consuming one. */
+export async function dailyGuardUsed(bucket: AiBucket, db: Db = guardPool()): Promise<number> {
+  const res = await db.execute<{ count: number }>(sql`
+    select count from llm_daily_usage
+    where day = (now() at time zone 'utc')::date and bucket = ${bucket}`);
+  return Number(res.rows[0]?.count ?? 0);
+}
+
 export type AuthorizeOptions = {
   provider: AiProviderId | { id: AiProviderId };
   /** Daily-guard bucket for live providers; evals pass `eval`. Default `app`. */

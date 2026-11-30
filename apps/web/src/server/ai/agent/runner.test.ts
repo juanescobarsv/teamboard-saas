@@ -10,7 +10,7 @@ import { createFakeProvider } from "../fake";
 import { FEATURE_TOOLS } from "../prompts/agent";
 import { LlmError } from "../provider";
 import { parseDigest, validateBottlenecks, validateDigest, validateTriage } from "./features";
-import { buildAgentArgs, runAgent, toEvidence } from "./runner";
+import { AGENT_CLI_TIMEOUT_MS, buildAgentArgs, runAgent, toEvidence } from "./runner";
 
 const SECRET = ["unit", "test", "launch", "key"].join("-");
 const ctx = systemOrgContext("org-1", { userId: "user-1", role: "member" });
@@ -28,7 +28,7 @@ process.stdin.on("end", () => {
     out({ type: "assistant", message: { content: [{ type: "tool_use", id: "t" + i, name: "mcp__teamboard__column_stats", input: { boardId: "b1" } }] } });
     out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t" + i, is_error: false, content: [{ type: "text", text: JSON.stringify({ columns: [], n: i }) }] }] } });
   }
-  out({ type: "result", subtype: "success", is_error: false, result: '{"findings":[]}', usage: { input_tokens: 90, output_tokens: 10 }, modelUsage: { "claude-sonnet-test": {} } });
+  out({ type: "result", subtype: "success", is_error: false, result: '{"findings":[]}', usage: { input_tokens: 90, output_tokens: 10 }, total_cost_usd: 0.0123, modelUsage: { "claude-sonnet-test": {} } });
 });
 `;
 
@@ -75,6 +75,7 @@ describe("agent runner", () => {
       expect(res.calls[1]!.resultDigest.preview).toContain('"n":2');
       expect(res.usage).toEqual({ inputTokens: 90, outputTokens: 10 });
       expect(res.model).toBe("claude-sonnet-test");
+      expect(res.costUsd).toBe(0.0123);
       expect(res.text).toBe('{"findings":[]}');
     });
 
@@ -87,6 +88,7 @@ describe("agent runner", () => {
       const allowed = argv.slice(argv.indexOf("--allowedTools") + 1, argv.indexOf("--mcp-config"));
       expect(allowed).toEqual(FEATURE_TOOLS.sprint_bottlenecks.map((t) => `mcp__teamboard__${t}`));
       expect(argv).toContain("--strict-mcp-config");
+      expect(argv[argv.indexOf("--setting-sources") + 1]).toBe(""); // no user settings, CLAUDE.md or hooks
       expect(argv.join(" ")).not.toMatch(/Bash|Write|Edit|Read\b|WebFetch/);
       const cfg = JSON.parse(argv[argv.indexOf("--mcp-config") + 1]!) as {
         mcpServers: { teamboard: { args: string[]; env: Record<string, string> } };
@@ -94,6 +96,9 @@ describe("agent runner", () => {
       const server = cfg.mcpServers.teamboard;
       expect(server.args).toEqual(["--dir", "/abs/apps/web", "exec", "tsx", "scripts/mcp-stdio.ts"]);
       expect(server.env[LAUNCH_TOKEN_ENV]).toMatch(/^tbmcp1\./);
+      const token = server.env[LAUNCH_TOKEN_ENV]!.split(".")[1]!;
+      const { exp } = JSON.parse(Buffer.from(token, "base64url").toString()) as { exp: number };
+      expect(exp - Date.now() / 1000).toBeLessThanOrEqual(AGENT_CLI_TIMEOUT_MS / 1000 + 60);
       expect(JSON.stringify(cfg)).not.toContain(SECRET);
       expect(argv[argv.indexOf("--max-turns") + 1]).toBe(String(AGENT_MAX_TOOL_CALLS + 2));
     });
