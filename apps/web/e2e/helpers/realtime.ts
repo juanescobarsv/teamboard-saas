@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { Pool } from "pg";
 import { demoSignIn } from "../fixtures";
-import type { SeedUserKey } from "../../src/lib/seed-manifest";
+import { SEED_BOARDS, type SeedUserKey } from "../../src/lib/seed-manifest";
+import { e2eDatabaseUrls } from "../env";
 
 /** Signs in as a seeded Acme user, opens "Q4 Launch" and waits for the live stream. */
 export async function openQ4Board(page: Page, user: SeedUserKey) {
@@ -16,8 +18,40 @@ export async function openQ4Board(page: Page, user: SeedUserKey) {
   await page.setViewportSize({ width: 1360, height: 2600 });
 }
 
+const created: { title: string; since: number }[] = [];
+
+/** Remembers a title this test creates on the Q4 board, for `removeCreatedTasks`. */
+export const trackTitle = (title: string) => created.push({ title, since: Date.now() - 2_000 });
+
 /** A title no other test or run shares, so cards can be found by text on a board other sessions write to. */
-export const uniqueTitle = (prefix: string) => `${prefix} ${randomBytes(4).toString("hex")}`;
+export function uniqueTitle(prefix: string): string {
+  const title = `${prefix} ${randomBytes(4).toString("hex")}`;
+  trackTitle(title);
+  return title;
+}
+
+/**
+ * Deletes the tasks this worker's tests created on "Q4 Launch" (owner role, dedicated e2e database).
+ * Every run adds cards to the same seeded board; without this the column outgrows the viewport after
+ * about ten repeats and pointer drags can no longer reach their target (found by the 20x soak, H5).
+ * Matching on the title and on creation time keeps seeded cards and other workers' cards safe.
+ */
+export async function removeCreatedTasks(): Promise<void> {
+  const mine = created.splice(0);
+  if (mine.length === 0) return;
+  const board = SEED_BOARDS.find((b) => b.id === "seed-board-acme-q4-launch")!;
+  const pool = new Pool({ connectionString: e2eDatabaseUrls().owner, max: 1 });
+  try {
+    for (const { title, since } of mine) {
+      await pool.query(
+        "delete from tasks where board_id = $1 and title = $2 and created_at >= $3",
+        [board.id, title, new Date(since).toISOString()],
+      );
+    }
+  } finally {
+    await pool.end();
+  }
+}
 
 export const cardByTitle = (page: Page, title: string): Locator =>
   page.getByTestId("task-card").filter({ hasText: title });

@@ -215,3 +215,7 @@ The summary prompt carries day offsets relative to "now", and the demo recording
 ## ADR-037 Exhausted monthly AI quota refuses replay too; H4 "replay keeps working" is for the daily guard (H4)
 
 The PRD (replay keeps working when budgets run out) and architecture (every call, replay included, consumes a monthly AI action) disagree. Decision: the monthly quota applies to replay, so an exhausted quota returns `limit_reached` with the upgrade prompt in every mode; the daily guard is live-only, so replay still works when it is exhausted. H4 e2e asserts replay only in the daily-guard case.
+
+## ADR-038 Coverage floors by glob, web floors gated on the test database (H6)
+
+Core logic named in the plan (permissions, plan limits, ordering, reducer, AI schemas, limit enforcement, webhook handler, AI validators) must clear 80% on all four metrics per file; the tenant-scoped repository clears it over its directory, because what is left there is unreachable defensive fallback code. The web thresholds are only set when `DATABASE_URL_TEST` is present: without a database the repository and handler files are mostly unexecuted and a red run would say nothing about test quality. CI always has the database, so the gate is always on there.

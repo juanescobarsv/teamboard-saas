@@ -7,12 +7,17 @@ import {
   createTaskWithC,
   dragCardToColumnUntil,
   openQ4Board,
+  removeCreatedTasks,
   seenInColumn,
+  trackTitle,
   uniqueTitle,
 } from "./helpers/realtime";
 
 /** CI bound for a change made in one session to show up in another (the product target is 1 s p95). */
 const CI_BOUND_MS = 3_000;
+
+// The tests write to a shared seeded board; take their cards off again so it can be repeated.
+test.afterEach(removeCreatedTasks);
 
 test("a task created with c and dragged to another column shows up in the other session without a reload", async ({
   sessions,
@@ -170,6 +175,7 @@ test("Create task with AI from the palette adds the task in both sessions", asyn
   await expect(preview).toBeVisible();
   const title = await preview.getByLabel("Title").inputValue();
   expect(title).toBe("Ship pricing page copy");
+  trackTitle(title);
   await expect(preview.getByLabel("Due date")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
   await expect(preview.getByLabel("Priority")).toHaveValue("high");
   // "Mia" is nobody in this organization: the draft says so and leaves the assignee empty; the user picks one.

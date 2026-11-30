@@ -1,0 +1,58 @@
+name: e2e soak
+# Manual only (plan H5): the three PRD flows, repeated against one database and one server.
+# Not part of PR checks. Run: gh workflow run "e2e soak" -f repeat=20
+on:
+  workflow_dispatch:
+    inputs:
+      repeat:
+        description: Consecutive repeats of each flow (--repeat-each)
+        default: "20"
+        required: true
+permissions:
+  contents: read
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: teamboard
+          POSTGRES_PASSWORD: teamboard
+          POSTGRES_DB: teamboard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U teamboard -d teamboard"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      # Playwright global setup recreates a dedicated database on this server and seeds it once.
+      DATABASE_URL_TEST: postgres://teamboard:teamboard@localhost:5432/teamboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @teamboard/shared build
+      - run: pnpm --filter @teamboard/web exec playwright install --with-deps chromium
+      - run: pnpm build
+      - name: Repeat the three flows
+        # org-rbac (flow 1), realtime-board (flow 2), billing-limits (flow 3). No retries: a flake is a
+        # failure to fix. One worker: repeats of the billing flow share the seeded Globex organization.
+        working-directory: apps/web
+        env:
+          REPEAT: ${{ inputs.repeat }}
+        run: >-
+          pnpm exec playwright test org-rbac realtime-board billing-limits
+          --repeat-each "$REPEAT" --retries 0 --workers 1 --reporter=list,github
+      - name: Upload traces and report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-soak-traces
+          path: |
+            apps/web/test-results/
+            apps/web/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

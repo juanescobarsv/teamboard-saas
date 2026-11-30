@@ -1,8 +1,12 @@
 import { SEED_BOARDS } from "../src/lib/seed-manifest";
 import { demoSignIn, expect, test } from "./fixtures";
 import { eventRow, expectMeter, readEvents } from "./helpers/billing-limits";
+import { resetGlobexBilling } from "./helpers/reset-globex-billing";
 
 const BRAND_BOARD = SEED_BOARDS.find((b) => b.id === "seed-board-globex-brand")!;
+
+// The flow ends on Pro with a third board: restore the seeded Free state first so it can repeat on one database.
+test.beforeEach(resetGlobexBilling);
 
 /**
  * PRD flow 3: plan limits, upgrade through the fake checkout, webhook dedupe and the AI meter.

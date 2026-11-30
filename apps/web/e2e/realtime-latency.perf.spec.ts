@@ -5,6 +5,7 @@ import {
   columnIds,
   createTaskWithC,
   openQ4Board,
+  removeCreatedTasks,
   seenInColumn,
   sentAt,
   trackActionRequests,
@@ -14,6 +15,8 @@ import {
 /** PRD target for realtime latency (p95). */
 const P95_TARGET_MS = 1_000;
 const MUTATIONS = 200;
+
+test.afterEach(removeCreatedTasks);
 
 // Tagged and excluded from the default run (see playwright.config.ts). Run: `pnpm --filter @teamboard/web test:e2e:perf`.
 test("@perf p95 of write-to-visible over 200 mutations stays within 1 s", async ({ sessions }) => {
