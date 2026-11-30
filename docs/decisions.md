@@ -201,3 +201,9 @@ One results file per date, provider and model holds one run per suite and split 
 
 Every delivery schedules a drain, and each drain holds a pooled connection while it waits for the organization's advisory lock. The drain holding the lock needs a connection too (the fake provider reads its state through the same pool of 5), so a burst of overlapping drains filled the pool and hung the processor. `drainBillingJobs` now queues drains in-process; a waiting drain holds no connection, and the one running claims everything due. Across processes the advisory lock still serializes per organization.
 `verifySignature` also rejects a header whose timestamp is more than 300 s in the future: the SDK only checks the past side, so a signature dated ahead would have stayed replayable.
+
+## ADR-035 Eval recordings, demo recordings and repricing (M17) (2026-11-30)
+
+Live eval runs record every call (judge included) through a record-through provider into `fixtures/llm/replay/evals/`, outside the app's static replay index; CI replays them and must reproduce the committed scores exactly, so published numbers are tied to committed outputs and prompt drift fails.
+Demo recordings are made separately by `evals/demo.ts` from the real repository and product code on a seeded database (no eval canary, so keys match the app's); a DB test re-seeds with another reference date to prove the hits.
+The price table was verified against the Claude API pricing page (Haiku 5.5, Sonnet 5.5) after the runs; costs were re-priced from the recorded usage, not re-run. `REQUIRED` is now true.

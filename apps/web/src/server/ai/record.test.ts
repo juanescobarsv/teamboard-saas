@@ -57,6 +57,7 @@ describe("evals:record", () => {
       usage: { inputTokens: 5, outputTokens: 2 },
       model: "claude-haiku-x",
       date: "2026-11-29",
+      provider: "fake",
     });
     const files = await readdir(dir);
     expect(files).toEqual(expect.arrayContaining([`${rec!.key}.json`, "index.ts"]));

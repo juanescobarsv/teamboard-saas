@@ -1,3 +1,4 @@
+import { PRICE_TABLE } from "@/server/ai/calls";
 import { describe, expect, it } from "vitest";
 import { loadDataset } from "../dataset";
 import { createJudge } from "./judge";
@@ -59,8 +60,9 @@ describe("runSuite", () => {
       latencyP50Ms: 50,
       latencyP95Ms: 50,
     });
-    // haiku list price on the table: (1000 * 1 + 200 * 5) / 1e6
-    expect(run.scores.medianCostUsd).toBeCloseTo(0.002, 6);
+    // haiku list price on the table: (1000 * input + 200 * output) / 1e6
+    const { input, output } = PRICE_TABLE.usdPerMTok.haiku;
+    expect(run.scores.medianCostUsd).toBeCloseTo((1000 * input + 200 * output) / 1e6, 6);
   });
 
   it("counts wrong fields, invented assignees and subject errors", async () => {

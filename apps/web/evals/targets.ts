@@ -5,10 +5,10 @@
 import type { Suite } from "./runner/types";
 
 /**
- * While false, a target with no committed result is a warning; a committed result below target
- * or on a stale dataset hash always fails. T33 sets it to true with the first judged run.
+ * True since T33 (first judged held-out run, 2026-11-30): a target with no committed result fails
+ * like a result below target or on a stale dataset hash. While false it was only a warning.
  */
-export const REQUIRED = false;
+export const REQUIRED = true;
 
 export type Target = {
   suite: Suite;

@@ -61,6 +61,7 @@
 ### M12a (T18): audit log and board activity
 
 - T18: `audit.list` (owner, admin; keyset on (`created_at`, `id`) read as Postgres text so microseconds survive; 50 per page; opaque base64url cursor) and `audit.boardActivity` (board:read, latest 50, 404 for a foreign board). Owner-role `invitation.created` rows lose `targetId` for non-owners (it is the accept capability); no `email_outbox` reader exists yet. `/audit` page 404s for member and viewer; `ActivityFeed` exported for the board page. `loadSnapshot` action added to `_actions/tasks.ts` for T28. Screenshots not captured (no browser in the agent run). T28 is split into its own follow-up PR (size).
+
 ### M06b (T22): members page and accept-invite page
 
 - `/members` (member table, role select, remove, invitations panel with copy link, invite form with seat meter and upgrade prompt, leave, owner-only delete with typed name) and `/accept-invite/[id]`. Every control is gated by `can()`; invitations are not requested without `invitation:read`, and the server already hides owner-role invitation IDs from non-owners. Sign-in and sign-up take `next` (invitation paths only) and `email`. The copied link carries `?email=` as a prefill hint only. Not done: screenshots and an e2e spec (T38 owns org-rbac).
@@ -71,6 +72,7 @@
 - Asserted after quiescence: both clients deep-equal the server snapshot; per client every `seq` applied exactly once (0 lost, 0 duplicated) while duplicates were really delivered; the log is contiguous with no repeated `mutation_id`; replaying the persisted log, each event twice, reproduces the snapshot; no timer or subscription is left behind. Convergence is awaited with a 45 s ceiling, never a tight timing assert. Sanity check done by hand: pointing client 2 at a transport that never hints makes the pg-tail scenario time out.
 - `pnpm measure:realtime` (`scripts/measure-realtime.ts`): recreates `teamboard_measure` on the local `DATABASE_URL_TEST` server, starts `next start` on it, holds the real SSE stream open and commits 200 `tasks.update` mutations from a second process; the sample is `publish` (stamped after commit) to frame arrival. Local run on a production build, server poll 500 ms: 200/200 frames, p50 314 ms, p95 483 ms, max 497 ms (budget 1000 ms). This is the cross-instance `pg-tail` path, so it is the pessimistic number; the browser number is T39.
 - Helpers `lib/sse-frames.ts` and `lib/latency-stats.ts` carry their own unit tests.
+
 ### M13 (T24 + T25): AI server endpoints
 
 - T24: `ai.draftTask` (NL task draft; `ai:use` declared, `task:create` checked in the handler; quota charged inside a savepoint so a yield-nothing call is refunded). T25: `ai.summary` NDJSON weekly summary (counts from SQL, validated items only, no-activity short circuit, replay miss is 404 with refund).
@@ -101,3 +103,9 @@
 - `board-store.ts` dispatches optimistic mutations through the task actions (update/move derive `expectedVersion` and neighbours from the engine; a refused or thrown action calls `engine.reject`). Rename has no action yet and rolls back as `invalid_input`.
 - Cards: title, assignee, priority icon plus label, due date in Geist Mono (string-formatted, no timezone, so SSR matches the client). Connection status is icon plus label. Stubs `Toolbar`, `TaskDialogHost`/`openTaskDialog`, `DndLayer` are in place for T35 and T36.
 - Screenshots (light/dark at 390 and 1360) in `docs/screenshots/board-*.png`, captured by `CAPTURE_SCREENSHOTS=1 pnpm exec playwright test board-page`. `useBoardSync` now starts as "catching-up" (not "offline") so the first paint is not a false alarm; the e2e waits for "Live".
+
+### M17 (T33): recordings, judged eval run, docs/evals.md, CI evals job
+
+- Held-out runs through `claude-cli` on 2026-11-30 (haiku 5.5 for NL, sonnet 5.5 for summary and judge), all PRD AI targets met: NL field match 0.997, schema-valid 100%, 0 invented assignees, unresolved flagged 0.947; summary faithfulness 0.988, citations 100%; injection 0/0/0; NL live p95 6.86 s; median cost $0.000425 (NL) and $0.008462 (summary). Details and limits in `docs/evals.md`.
+- Prompts tuned on dev only (NL date rules, weekday step; summary facts-only rules). Eval recordings (133) under `fixtures/llm/replay/evals/`; 16 demo recordings (6 curated sentences per org, 4 seeded weeks) with `CURATED_SENTENCES` updated. Price table verified and runs re-priced from recorded usage. CI job `evals`: `evals:check` (now required) and the replay test.
+- Out of scope, for T37: the app's summary replay hits only when `loadSummaryInput` uses the seed reference instant as `now` in replay mode.

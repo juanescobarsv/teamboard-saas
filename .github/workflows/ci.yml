@@ -37,6 +37,20 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+  evals:
+    # No live model in CI: the gate reads committed results, and the scorers replay recordings.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @teamboard/shared build
+      - name: Score gate (committed held-out results vs PRD targets, dataset hash)
+        run: pnpm evals:check
+      - name: Deterministic scorers on the committed recordings
+        run: pnpm --filter @teamboard/web exec vitest run --project evals
   e2e:
     runs-on: ubuntu-latest
     services:

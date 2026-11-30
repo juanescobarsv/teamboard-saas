@@ -7,17 +7,19 @@ import type { LlmUsage } from "./provider";
 
 /**
  * API-equivalent list prices in USD per million tokens, used only for cost estimates (actual
- * spend is $0: replay and subscription CLI). UNVERIFIED: written from memory of the public
- * Anthropic pricing on 2026-11-29 without opening the pricing page. Re-check and flip
- * `verified` before quoting these anywhere.
+ * spend is $0: replay and subscription CLI). Verified on 2026-11-30 against the Claude API
+ * pricing page for the models the CLI's `haiku` and `sonnet` aliases resolved to in the T33 eval
+ * run: Claude Haiku 5.5 (prompts up to 100,000 tokens) and Claude Sonnet 5.5. Every input token,
+ * cache reads and writes included, is priced at the base input rate (an approximation).
  */
 export const PRICE_TABLE = {
-  asOf: "2026-11-29",
-  verified: false,
-  source: "https://www.anthropic.com/pricing",
+  asOf: "2026-11-30",
+  verified: true,
+  source: "https://platform.claude.com/docs/en/about-claude/pricing",
+  models: { haiku: "claude-haiku-5-5", sonnet: "claude-sonnet-5-5" },
   usdPerMTok: {
-    haiku: { input: 1, output: 5 },
-    sonnet: { input: 3, output: 15 },
+    haiku: { input: 0.1, output: 0.5 },
+    sonnet: { input: 2, output: 10 },
   },
 } as const;
 

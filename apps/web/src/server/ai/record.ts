@@ -50,6 +50,7 @@ export async function recordAll(opts: {
       usage: done.usage,
       model: done.model,
       date: now().toISOString().slice(0, 10),
+      provider: opts.provider.id,
     };
     await writeFile(join(opts.dir, `${rec.key}.json`), `${JSON.stringify(rec, null, 2)}\n`);
     opts.log?.(`recorded ${input.feature} ${rec.key.slice(0, 12)} (${chunks.length} chunks)`);

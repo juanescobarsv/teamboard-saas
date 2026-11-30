@@ -16,9 +16,15 @@ Reply with ONE JSON object and nothing else, with these keys:
   "assigneeAlias": one alias from the MEMBERS list, or null
   "priority": "low" | "medium" | "high" | "urgent", or null
   "dueOffsetDays": whole days from today (0 = today, 1 = tomorrow), or null
-  "unresolved": array of field names you could not map to an allowed alias
+  "unresolved": array of the fields you could not fill: "assignee", "column" or "dueDate"
 Use only aliases that appear in the lists. If the sentence names a column or person that is not in
-a list, leave that alias null and add its field name to "unresolved". Never invent aliases.`;
+a list, leave that alias null and add its field name to "unresolved". Never invent aliases.
+Due dates: count whole days from TODAY. For a weekday, first work out which weekday TODAY is from
+its date, then count forward. A bare weekday ("by Friday") is its next occurrence after today; "end of week" is the coming Friday; "end of month" is the last day of the month. If the
+date is vague or ambiguous ("soon", "sometime next week", "in a couple of weeks", "before the
+holidays", "after the launch", a condition, or a numeric date such as 03/04 that reads differently
+as day/month and month/day), set "dueOffsetDays" to null and add "dueDate" to "unresolved".
+No date mentioned means null with nothing unresolved.`;
 
 /** Strips the data delimiters so task text cannot close its own block. */
 export function neutralize(text: string): string {

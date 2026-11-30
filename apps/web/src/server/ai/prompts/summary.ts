@@ -13,7 +13,13 @@ of tasks.
 Reply in JSON Lines, one object per line and nothing else, at most ${SUMMARY_MAX_ITEMS} lines:
   {"kind":"highlight"|"risk"|"next","text":"one sentence","citations":["T12","T15"]}
 Every citation is a task number from the EVENTS or TASKS lists, written exactly like "T12".
-Cite only tasks that appear in those lists. Give no other output.`;
+Cite only tasks that appear in those lists. Give no other output.
+Every sentence must state only facts shown for the tasks it cites: created, moved to a column,
+completed, its current column, priority and due date. Do not infer dependencies, order between
+tasks, causes, owners, effort or impact, and do not describe a task as blocked, stalled or late
+unless its due date has passed. A "risk" names an open task that is overdue or due within a few
+days, or is urgent or high priority. A "next" item names an open task and what the data says about
+it (column, priority, due date). Prefer 5 to 8 precise lines over more.`;
 
 /** Task text cannot close its own data block. */
 export function neutralizeData(text: string): string {

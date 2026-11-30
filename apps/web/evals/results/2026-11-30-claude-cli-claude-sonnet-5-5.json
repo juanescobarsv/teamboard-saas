@@ -1,0 +1,349 @@
+{
+  "runs": [
+    {
+      "suite": "summary",
+      "split": "heldout",
+      "provider": "claude-cli",
+      "model": "claude-sonnet-5-5",
+      "date": "2026-11-30",
+      "datasetVersion": "v1",
+      "datasetHash": "2379876c4c249dfb6ccbe4c4d6ce918d1592d04ace1f4d73a67ac224d97b661b",
+      "subject": "product",
+      "judgeModel": "sonnet",
+      "cases": 20,
+      "errors": 0,
+      "scores": {
+        "latencyP50Ms": 12141.8,
+        "latencyP95Ms": 14028,
+        "medianCostUsd": 0.008462,
+        "schemaValidRate": 1,
+        "citationValidity": 1,
+        "faithfulness": 0.9878048780487805,
+        "judgeErrors": 0
+      },
+      "priceTableAsOf": "2026-11-30",
+      "results": [
+        {
+          "id": "ws-ho-acme-q4-launch-w1",
+          "kind": "weekly",
+          "latencyMs": 11725.5,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008454,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 8,
+            "citationsTotal": 8,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-acme-q4-launch-w2",
+          "kind": "weekly",
+          "latencyMs": 12022.4,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.009156,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 9,
+            "citationsTotal": 9,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-acme-q4-launch-w3",
+          "kind": "weekly",
+          "latencyMs": 11527.6,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008324,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 9,
+            "citationsTotal": 9,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-acme-q4-launch-w4",
+          "kind": "weekly",
+          "latencyMs": 12141.8,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008774,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 8,
+            "citationsTotal": 8,
+            "supported": 7,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-acme-q4-launch-w5",
+          "kind": "weekly",
+          "latencyMs": 12732.2,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.007924,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 8,
+            "citationsTotal": 8,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-acme-platform-w1",
+          "kind": "weekly",
+          "latencyMs": 11487.2,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008518,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 8,
+            "citationsTotal": 8,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-acme-platform-w2",
+          "kind": "weekly",
+          "latencyMs": 11870.8,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008462,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 10,
+            "citationsTotal": 10,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-acme-platform-w3",
+          "kind": "weekly",
+          "latencyMs": 11599,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.009274,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 8,
+            "citationsTotal": 8,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-acme-platform-w4",
+          "kind": "weekly",
+          "latencyMs": 13305,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008364,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 9,
+            "citationsTotal": 9,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-acme-platform-w5",
+          "kind": "weekly",
+          "latencyMs": 13203.4,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008702,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 9,
+            "citationsTotal": 9,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-globex-brand-w1",
+          "kind": "weekly",
+          "latencyMs": 13260.8,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.010252,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 10,
+            "citationsTotal": 10,
+            "supported": 10,
+            "judged": 10,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-globex-brand-w2",
+          "kind": "weekly",
+          "latencyMs": 11870.2,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008462,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 9,
+            "citationsTotal": 9,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-globex-brand-w3",
+          "kind": "weekly",
+          "latencyMs": 11860.1,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008344,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 9,
+            "citationsTotal": 9,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-globex-brand-w4",
+          "kind": "weekly",
+          "latencyMs": 12144.2,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008254,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 13,
+            "citationsTotal": 13,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-globex-brand-w5",
+          "kind": "weekly",
+          "latencyMs": 14028,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008472,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 9,
+            "citationsTotal": 9,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-globex-content-w1",
+          "kind": "weekly",
+          "latencyMs": 11651.9,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.0093,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 11,
+            "citationsTotal": 11,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-globex-content-w2",
+          "kind": "weekly",
+          "latencyMs": 14392.6,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.009812,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 11,
+            "citationsTotal": 11,
+            "supported": 10,
+            "judged": 10,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-globex-content-w3",
+          "kind": "weekly",
+          "latencyMs": 12513.8,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.00816,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 11,
+            "citationsTotal": 11,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-globex-content-w4",
+          "kind": "weekly",
+          "latencyMs": 12302,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.00886,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 9,
+            "citationsTotal": 9,
+            "supported": 8,
+            "judged": 8,
+            "judgeError": 0
+          }
+        },
+        {
+          "id": "ws-ho-globex-content-w5",
+          "kind": "weekly",
+          "latencyMs": 12773.4,
+          "model": "claude-sonnet-5-5",
+          "costUsd": 0.008216,
+          "error": null,
+          "scores": {
+            "schemaValid": 1,
+            "citationsValid": 8,
+            "citationsTotal": 8,
+            "supported": 7,
+            "judged": 8,
+            "judgeError": 0
+          }
+        }
+      ]
+    }
+  ]
+}

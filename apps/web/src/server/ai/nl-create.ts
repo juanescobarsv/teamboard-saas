@@ -11,11 +11,18 @@ import {
 } from "./prompts/nl";
 import type { LlmProvider, LlmUsage } from "./provider";
 
-/** Sentences with a recording, shown when the replay provider has no answer for the input. */
+/**
+ * Sentences with a recording for every seeded organization (`evals/demo.ts`, T33), shown when the
+ * replay provider has no answer for the input. Recorded due offsets are re-anchored to today, so a
+ * weekday ("due Friday") keeps the offset of the day it was recorded.
+ */
 export const CURATED_SENTENCES: readonly string[] = [
-  "Draft the launch announcement and assign it to the first member, high priority, due in 3 days",
-  "Fix the flaky checkout test, urgent, put it in the first column",
-  "Review the onboarding copy tomorrow",
+  "Ship pricing page copy, Mia, due Friday, high priority",
+  "Fix the flaky checkout test, urgent, put it in In progress",
+  "Blake to review the onboarding copy tomorrow",
+  "Draft the release notes in 3 days and move it to Review",
+  "Update the status page runbook sometime next week, low priority",
+  "Prepare the customer webinar deck for Avery in two weeks",
 ];
 
 /** What the client receives: aliases resolved to real IDs, due date anchored to today. */

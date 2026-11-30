@@ -19,6 +19,8 @@ export type Recording = {
   model: string;
   /** ISO date the recording was made. */
   date: string;
+  /** Provider that produced it (`claude-cli`); absent on recordings made before T33. */
+  provider?: string;
 };
 
 /**
