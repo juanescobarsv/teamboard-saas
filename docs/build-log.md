@@ -129,3 +129,10 @@
 - `apps/web/e2e/org-rbac.spec.ts` + `e2e/helpers/org-rbac.ts`: three contexts. A signs up, creates an org and a board, invites B as member and copies the link from the clipboard; B opens it signed out, signs up with the prefilled address, accepts and lands on the board; A demotes B to viewer; B's still-open page submits a create and gets "You do not have permission to do that." with the card undone; after navigation B has no New task button and no drag handles; C (seeded Globex owner) gets the 404 page on the board URL; A's audit log lists invitation created, invitation accepted and member role changed.
 - The board route streams behind `loading.tsx`, so the foreign-board response is HTTP 200 with the 404 page rendered; the spec asserts the rendered page, not the status.
 - Stability: 5 serial runs, 10 parallel runs (6 workers) and the full e2e suite all passed locally against a private Postgres.
+
+## M20c: T40 e2e flow 3 (billing-limits)
+
+- `apps/web/e2e/billing-limits.spec.ts` + `e2e/helpers/billing-limits.ts`: seeded Globex owner on Free sees Boards 2 / 2 and AI actions 10 / 10, "New board" disabled with the upgrade prompt; Upgrade, fake checkout, plan becomes Pro (meters 2 / 20 and 10 / 500); a third board is created (3 / 20); Redeliver on one event shows the duplicate badge with plan, counts, event list and other events' deliveries unchanged; the weekly summary on Brand Refresh renders and the AI meter reads 11 / 500.
+- Product fix found by the spec (T37 left it open): the replayed summary missed because the window ended at the real clock. `summaryNow()` in `ai-summary.ts` ends it at `SEED_REFERENCE_DATE` in replay mode (ADR-036), with unit tests.
+- The spec starts from the seeded Free state, so it runs once per fresh database (as `playwright test` does); `--repeat-each` against one database fails by design on the second repeat.
+- Stability: 5 consecutive runs passed locally against a private Postgres, and the full e2e suite (8 tests) passed.

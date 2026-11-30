@@ -14,6 +14,7 @@ import {
 import { SUMMARY_MODEL } from "@/server/ai/prompts/summary";
 import { writeAudit } from "@/server/kit/audit";
 import { defineRoute } from "@/server/kit/endpoint";
+import { getEnv } from "@/lib/env";
 import { logInvocation } from "@/lib/logger";
 import { loadSummaryInput } from "@/server/repo/summary";
 
@@ -43,6 +44,18 @@ async function readBoardId(
 }
 
 /**
+ * The instant the summary window ends at. The demo answers from recordings made at the seed's
+ * reference instant, and the prompt carries day offsets relative to it, so in replay mode with
+ * `SEED_REFERENCE_DATE` set the window ends there (the rule `db:seed` uses); otherwise it is now.
+ */
+export function summaryNow(): Date {
+  const env = getEnv();
+  return env.AI_PROVIDER === "replay" && env.SEED_REFERENCE_DATE
+    ? new Date(`${env.SEED_REFERENCE_DATE}T12:00:00Z`)
+    : new Date();
+}
+
+/**
  * `POST /api/ai/summary { boardId }`. Needs `ai:use` (declared) plus `board:read` (handler) and a same-origin request (both by the
  * kit). Streams NDJSON frames `counts`, `item`, `flag`, `done`; counts come from SQL, items only
  * after validation. Quota is charged before the first byte and refunded (savepoint) when the
@@ -58,7 +71,7 @@ export const weeklySummary = defineRoute({
     // second cell, `board:read`, is checked here, mirroring `ai.draftTask`.
     if (!can(ctx.role, "board", "read")) throw new Forbidden();
     const id = await readBoardId(p.boardId, meta.request);
-    const input = await loadSummaryInput(tx, ctx.organizationId, id);
+    const input = await loadSummaryInput(tx, ctx.organizationId, id, summaryNow());
 
     if (input.events.length === 0) {
       const text = noActivityFrames(input).map(encodeFrame).join("");

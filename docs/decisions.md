@@ -207,3 +207,7 @@ Every delivery schedules a drain, and each drain holds a pooled connection while
 Live eval runs record every call (judge included) through a record-through provider into `fixtures/llm/replay/evals/`, outside the app's static replay index; CI replays them and must reproduce the committed scores exactly, so published numbers are tied to committed outputs and prompt drift fails.
 Demo recordings are made separately by `evals/demo.ts` from the real repository and product code on a seeded database (no eval canary, so keys match the app's); a DB test re-seeds with another reference date to prove the hits.
 The price table was verified against the Claude API pricing page (Haiku 5.5, Sonnet 5.5) after the runs; costs were re-priced from the recorded usage, not re-run. `REQUIRED` is now true.
+
+## ADR-036 Replay summary window ends at the seed reference instant (M20c)
+
+The summary prompt carries day offsets relative to "now", and the demo recordings were made with now = the seed reference instant (ADR-035). With the real clock a replayed summary missed as soon as the calendar day moved past the seed. In `replay` mode, when `SEED_REFERENCE_DATE` is set, `summaryNow()` returns that date at 12:00 UTC (the rule `db:seed` uses); live providers always use the real clock. Without the variable the behaviour is unchanged. The e2e server sets it, so flow 3 gets a recorded summary.
