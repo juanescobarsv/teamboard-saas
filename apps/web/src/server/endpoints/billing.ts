@@ -29,12 +29,13 @@ async function subscriptionRow(tx: OrgTx) {
   return row ?? null;
 }
 
-async function aiActionsUsed(tx: OrgTx): Promise<number> {
+async function aiActionsUsed(tx: OrgTx, organizationId: string): Promise<number> {
   const [row] = await tx
     .select({ n: usageCounters.count })
     .from(usageCounters)
     .where(
       and(
+        eq(usageCounters.organizationId, organizationId),
         eq(usageCounters.metric, "ai_actions"),
         eq(usageCounters.periodStart, sql`date_trunc('month', now() at time zone 'utc')::date`),
       ),
@@ -51,7 +52,7 @@ export const overview = defineQuery({
       subscriptionRow(tx),
       organizationPlan(tx, ctx.organizationId),
       countActiveBoards(tx, ctx.organizationId),
-      aiActionsUsed(tx),
+      aiActionsUsed(tx, ctx.organizationId),
       seatsInUse(tx, ctx.organizationId),
     ]);
     const limits = PLAN_LIMITS[PlanSchema.parse(plan)];

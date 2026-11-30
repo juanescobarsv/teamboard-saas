@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { ActivityFeed } from "@/components/audit/activity-feed";
 import { Board } from "@/components/board/board";
 import { ErrorState } from "@/components/ui";
+import { getEnv } from "@/lib/env";
+import { CURATED_SENTENCES } from "@/server/ai/nl-create";
 import { resolveOrgContext } from "@/server/auth/org-context";
 import { boardActivity } from "@/server/endpoints/audit";
 import { list as listMembers } from "@/server/endpoints/members";
@@ -29,6 +31,7 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
       columns={snap.data.columns.map((c) => ({ id: c.id, name: c.name }))}
       snapshot={snap.data}
       role={ctx.role}
+      ai={{ provider: getEnv().AI_PROVIDER, sentences: CURATED_SENTENCES }}
       names={names}
       activity={<ActivityFeed events={activity.ok ? activity.data.events : []} names={names} />}
     />

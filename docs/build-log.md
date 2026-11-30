@@ -116,3 +116,11 @@
 - Store change: writes to one task are sent one at a time (a second write sent before the first confirmed was `stale` against it). `shortcuts.ts`: `run` may return `false` to keep the browser default (arrow keys).
 - e2e `task-interactions.spec.ts`; screenshots `docs/screenshots/task-dialog-*.png`.
 
+
+### M18b (T37): AI UI
+
+  | M18b | T37 | task/m18b-ai-ui | pending | NL draft dialog (lazy), weekly summary page, two palette commands |
+
+- `components/ai/`: `NlDraftDialog` (500-char counter, "AI: replay" label with curated sentences, editable preview, unresolved fields listed and left empty, confirm only through `BoardStore.dispatch` so `tasks.create` is the single write path), `FailureNotice` for replay_miss / limit_reached (upgrade link) / daily guard / unavailable, `SummaryView` (NDJSON frames rendered as they arrive, citations link to tasks, "n references removed", truncation notice, "recording" label, usage meter), `SafeText` (no raw HTML, no images, root-relative links only).
+- `AiHost` registers "Create task with AI" and "Weekly summary" (`ai:use`) on the command bus; mounted from `Board` through an optional `ai` prop, kept to one line in `board.tsx` to avoid colliding with PR #26.
+- New `ai.usage` query (`server/endpoints/ai-usage.ts` plus cases): `billing.overview` is owner/admin only, and the meter is for every role that can use AI. Not covered locally: DB suites skip without Postgres in this worktree.

@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({
   },
   useRouter: () => ({ replace: vi.fn() }),
 }));
+vi.mock("@/lib/env", () => ({ getEnv: () => ({ AI_PROVIDER: "replay" }) }));
 vi.mock("@/server/auth/org-context", () => ({ resolveOrgContext: async () => state.ctx }));
 vi.mock("@/server/endpoints/tasks", () => ({ snapshot: { run: async () => state.snap } }));
 vi.mock("@/server/endpoints/audit", () => ({

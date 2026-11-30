@@ -6,6 +6,7 @@ import { can } from "@teamboard/shared/permissions";
 import type { Role } from "@teamboard/shared/roles";
 import { createTask, loadSnapshot, moveTask, updateTask } from "@/app/_actions/tasks";
 import { useToast } from "@/components/ui";
+import { AiHost, type AiConfig } from "@/components/ai/ai-host";
 import { Column } from "./column";
 import { createBoardStore, snapshotToState, useBoardView, type SnapshotData, type TaskActions } from "./board-store";
 import { DndLayer } from "./dnd-layer";
@@ -24,6 +25,8 @@ export type BoardProps = {
   names: Record<string, string>;
   /** Server-rendered activity feed. */
   activity: ReactNode;
+  /** AI mode and curated sentences; omit to hide the AI commands. */
+  ai?: AiConfig;
   /** Tests inject fakes; production uses the server actions. */
   actions?: TaskActions;
   loadSnapshotAction?: (input: { boardId: string }) => Promise<SnapshotResult>;
@@ -35,7 +38,7 @@ const ACTIONS: TaskActions = {
   move: (i) => moveTask(i),
 };
 
-export function Board({ boardId, columns, snapshot, role, names, activity, actions, loadSnapshotAction }: BoardProps) {
+export function Board({ boardId, columns, snapshot, role, names, activity, ai, actions, loadSnapshotAction }: BoardProps) {
   const router = useRouter();
   const toast = useToast();
   // The store owns the engine; useState keeps both stable across renders.
@@ -81,6 +84,7 @@ export function Board({ boardId, columns, snapshot, role, names, activity, actio
           <ConnectionStatus status={status} />
         </div>
       </div>
+      {ai && <AiHost boardId={boardId} store={store} columns={columns} names={names} role={role} ai={ai} />}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1 overflow-x-auto pb-2">
           <DndLayer store={store} columns={columns} canMove={canMove}>
