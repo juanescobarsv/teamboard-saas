@@ -13,11 +13,13 @@ export type ShellProps = {
   role: Role;
   /** Organization name and plan badge (streamed; the shell paints without waiting for it). */
   orgSlot: ReactNode;
+  /** Streamed dynamic palette commands (renders nothing). */
+  paletteSlot?: ReactNode;
   children: ReactNode;
 };
 
 /** 208px sidebar from md up; a top bar with a scrolling nav row below 768px. */
-export function Shell({ role, orgSlot, children }: ShellProps) {
+export function Shell({ role, orgSlot, paletteSlot, children }: ShellProps) {
   const pathname = usePathname() ?? "/";
   const items = visibleNav(role);
   return (
@@ -66,7 +68,8 @@ export function Shell({ role, orgSlot, children }: ShellProps) {
           {children}
         </main>
       </div>
-      <PaletteMount />
+      {paletteSlot}
+      <PaletteMount role={role} />
     </div>
   );
 }

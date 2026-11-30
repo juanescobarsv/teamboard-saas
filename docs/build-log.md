@@ -76,6 +76,11 @@
 - T24: `ai.draftTask` (NL task draft; `ai:use` declared, `task:create` checked in the handler; quota charged inside a savepoint so a yield-nothing call is refunded). T25: `ai.summary` NDJSON weekly summary (counts from SQL, validated items only, no-activity short circuit, replay miss is 404 with refund).
 - Security review fix: `ai.summary` also checks `ai:use` before loading input (viewers hold `board:read` but not `ai:use`); DB test pins viewer 403 with `usage_counters` and `ai_calls` untouched. The daily guard is not refunded by the savepoint (own connection); comment corrected.
 
+### M18a (T34): command palette and shortcut help
+
+- `PaletteMount` (Cmd/Ctrl+K, `?`) lists bus commands via `useCommands(role)`; cmdk is loaded with `React.lazy` on first open (source test pins it). Static: theme, sign out. Dynamic: `PaletteData` (server, Suspense) feeds boards (`boards.list`) and other orgs (`org.listMine` + `org.setActive`) into the bus. No new endpoints or dependencies.
+- Screenshots light/dark not captured (no browser in the agent session); to be taken in e2e (T39).
+
 ### M16b (T26): eval runner and score gate
 
 - `pnpm evals --suite nl|summary|injection --split dev|heldout --provider claude-cli|replay|fake [--limit N] [--out DIR] [--no-judge]`; `pnpm evals:check` (passes with warnings while `REQUIRED` is false and nothing is committed; a committed miss or stale hash fails).

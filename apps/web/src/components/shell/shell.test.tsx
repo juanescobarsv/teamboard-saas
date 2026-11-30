@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROLES } from "@teamboard/shared/roles";
 import { hasPermission } from "@/lib/commands";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/boards" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/boards",
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock("@/lib/auth-client", () => ({ authClient: { signOut: vi.fn() } }));
+vi.mock("@/app/_actions/org", () => ({ setActiveOrg: vi.fn() }));
 
 import { SystemBadges, systemBadges } from "./badges";
 import { NAV_ITEMS, visibleNav } from "./nav";

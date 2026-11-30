@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { OrgHeader } from "@/components/shell/org-header";
+import { PaletteData } from "@/components/palette/palette-data";
 import { Shell } from "@/components/shell/shell";
 import { Skeleton } from "@/components/ui";
 import { resolveSessionContexts } from "@/server/auth/org-context";
@@ -16,6 +17,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <Shell
       role={org.role}
+      paletteSlot={
+        <Suspense fallback={null}>
+          <PaletteData ctx={org} user={user} />
+        </Suspense>
+      }
       orgSlot={
         <Suspense fallback={<Skeleton className="h-5 w-32" />}>
           <OrgHeader ctx={org} user={user} />
