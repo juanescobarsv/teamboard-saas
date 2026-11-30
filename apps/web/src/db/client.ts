@@ -8,8 +8,12 @@ export type Db = NodePgDatabase<typeof schema>;
 export type DbHandle = { db: Db; pool: Pool };
 
 /** Builds a pool plus Drizzle handle for a connection string. Pool size is injectable for tests. */
-export function createDb(url: string, opts: { max?: number } = {}): DbHandle {
-  const pool = new Pool({ connectionString: url, max: opts.max ?? 5 });
+export function createDb(url: string, opts: { max?: number; connectionTimeoutMillis?: number } = {}): DbHandle {
+  const pool = new Pool({
+    connectionString: url,
+    max: opts.max ?? 5,
+    connectionTimeoutMillis: opts.connectionTimeoutMillis,
+  });
   return { db: drizzle(pool, { schema }), pool };
 }
 
