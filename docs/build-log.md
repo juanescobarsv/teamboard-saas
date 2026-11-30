@@ -84,7 +84,6 @@
 - T31: `StripeBillingProvider` (official SDK, idempotency keys on create, organization ID in metadata, one-live-subscription guard, error mapping). `parseEnv` requires all three Stripe variables and refuses live keys. Contract suite 6 of 6 against transcribed fixtures (`fixtures/stripe/README.md`); the fake's builders use value-level `satisfies DeepPartial<Stripe.X>`, so a wrong value type fails `tsc`.
 - Not done: rate limits on billing endpoints, a bounded pool wait in `getDbHandle()`, a queue scoped to one organization for `retryJobs`.
 
-
 ### M18a (T34): command palette and shortcut help
 
 - `PaletteMount` (Cmd/Ctrl+K, `?`) lists bus commands via `useCommands(role)`; cmdk is loaded with `React.lazy` on first open (source test pins it). Static: theme, sign out. Dynamic: `PaletteData` (server, Suspense) feeds boards (`boards.list`) and other orgs (`org.listMine` + `org.setActive`) into the bus. No new endpoints or dependencies.
@@ -115,7 +114,6 @@
 - `DndLayer` keeps arrow-key focus and `Alt+Shift+Arrow` moves for all roles/movers; dnd-kit (`dnd-kit-layer.tsx`) is a dynamic import rendered only for `task:move` roles, and only after hydration so it never enters the streamed HTML.
 - Store change: writes to one task are sent one at a time (a second write sent before the first confirmed was `stale` against it). `shortcuts.ts`: `run` may return `false` to keep the browser default (arrow keys).
 - e2e `task-interactions.spec.ts`; screenshots `docs/screenshots/task-dialog-*.png`.
-
 
 ### M18b (T37): AI UI
 
@@ -203,3 +201,10 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 - Run for real with Stripe CLI 1.55.15, a test-mode key and a local Postgres: 12 of 12 passed in 2 consecutive runs (about 15 s each). The CLI signing secret equalled the stored test webhook secret. Test customers were deleted after each run; the Pro price (lookup key `teamboard_pro_monthly_test`) stays, created once by the script.
 - No adapter bug found. One test bug: `pm_card_visa` attaches as a new payment method, so its returned ID must be used. Plan lifts are counted as free to pro audit rows, because cancel and resume also write pro rows.
 - Not covered live: hosted Checkout payment (needs a browser) and test clocks. The fake covers the rest.
+
+## v2: read-only tenant-scoped MCP server
+
+- Added `apps/web/src/server/mcp/**`, `endpoints/mcp.ts` (6 `mcp.*` query endpoints), `repo/mcp-reads.ts`, `scripts/mcp-stdio.ts`; SDK `@modelcontextprotocol/sdk` pinned at 1.32.2. ADR-042 to ADR-044; architecture section 3e.
+- Tests: metrics, recorder, input-schema unit tests; a database suite (per-tool, isolation, injection with an obeying fake agent, SDK client over an in-memory transport, launch token). The tools join the inventory, isolation and permission suites through `__cases__/mcp.cases.ts`.
+- Next task (AI features) calls `createTeamboardMcp(ctx)`, `callTool` and `recorder.calls()`; `mintLaunchToken` and `mcpConfigFor` build the claude-cli `--mcp-config`.
+

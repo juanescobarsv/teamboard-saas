@@ -212,6 +212,24 @@ sequenceDiagram
 - Quota: every call (replay included) consumes one monthly AI action; only live providers consume the daily guard (`llm_daily_usage`, bucket `app` or `eval`). A guard refusal consumes no quota.
 - One `ai_calls` row per request (tokens, latency, API-equivalent cost estimate from a dated price table constant) and one `@opentelemetry/api` span (no-op without an SDK).
 
+### 3e. MCP server (read-only, ADR-042 to ADR-044)
+
+```mermaid
+flowchart LR
+  sess["Session / launch token"] -->|"OrgContext (server-side)"| mk["createTeamboardMcp(ctx)"]
+  mk --> srv["McpServer: 6 read tools"]
+  agent["Agent (claude-cli, replay, fake)"] -->|"tool name + args only"| srv
+  srv --> ep["mcp.* query endpoints (kit)"]
+  ep -->|"permission matrix, withOrgTx"| repo["repo/mcp-reads.ts, audit.ts"]
+  repo --> pg[("Postgres RLS, app role")]
+  srv --> rec["ToolCallRecorder: name, args, result digest"]
+```
+
+- Tools: `list_backlog_items`, `board_stats`, `column_stats`, `task_age_and_cycle_time`, `assignee_load`, `recent_audit_events`. Each is a query endpoint `mcp.<tool>`, so the isolation, permission and inventory suites cover it with a case in `__cases__/mcp.cases.ts`.
+- The `OrgContext` is captured by closure when the run starts. No input schema has an organization or user field, input objects are strict (extra keys are rejected), and every output is Zod-validated. A foreign board, column or task is `not_found`.
+- Free text (task titles, column and member names, audit summaries) is returned as `{untrusted: true, text}`, cut to 120 characters (300 for audit summaries), with a notice that it is data. Result sizes are bounded by a `limit` (at most 50) and a scan cap of 1000 tasks (`truncated` flags it).
+- stdio (`scripts/mcp-stdio.ts`): the org comes from a signed, expiring launch token minted from a session context; the process re-reads the membership (fresh role) before binding.
+
 ## 4. Data model (Drizzle, `apps/web/src/db/schema`)
 
 IDs are `text` (Better Auth IDs are text; ours are server-generated UUIDs). Every table is in exactly one class; a catalog test fails on an unclassified table.
@@ -291,7 +309,8 @@ apps/web/
       kit/                 endpoint.ts, errors.ts, registry.ts, request-id.ts, audit.ts, limits.ts,
                            rate-limit.ts, system-context.ts
       endpoints/           <group>.ts, __cases__/<group>.cases.ts, __suites__/{harness,inventory,isolation,permissions}
-      repo/                boards.ts, tasks.ts, events.ts, audit.ts, billing.ts, summary.ts
+      repo/                boards.ts, tasks.ts, events.ts, audit.ts, billing.ts, summary.ts, mcp-reads.ts
+      mcp/                 server.ts (createTeamboardMcp), recorder.ts, launch.ts, metrics.ts, untrusted.ts
       realtime/            transport.ts, memory.ts, pg-tail.ts, index.ts, __suites__/convergence.test.ts
       billing/             provider.ts, index.ts, fake/**, stripe.ts, webhook.ts, jobs.ts, processor.ts, __suites__/**
       ai/                  provider.ts, fake.ts, replay.ts, claude-cli.ts, budget.ts, calls.ts, aliases.ts,
@@ -469,4 +488,5 @@ Wall-clock numbers (realtime p95, webhook acknowledge p95, replay p95, optimisti
 | Endpoint kit and inventory                                           | 025           |
 | Plan size and A12 cuts                                               | 026           |
 | AI guardrails                                                        | 027           |
+| MCP server: transport, read-only, org binding                        | 042, 043, 044 |
 | Test and seed database safety, frozen files                          | 028           |

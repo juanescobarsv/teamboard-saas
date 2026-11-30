@@ -231,3 +231,16 @@ Board TBT failed CI at 211-324 ms (budget 200) but was 0-24 ms locally. Cause: n
 ## ADR-041 Stripe Test Mode suite runs the real pipeline behind `stripe listen`, skipped by default (v2)
 
 The adapter was only unit-tested with a mocked SDK. `stripe-live.test.ts` drives the real adapter and the real webhook pipeline (route handler, verification, jobs, processor, Postgres) against Stripe Test Mode. Webhooks arrive through `stripe listen` to a local server on the app's route path; the CLI's own signing secret is used. The suite is skipped unless `STRIPE_LIVE=1` and a test key are present, so CI and `pnpm test` never call Stripe, and the deploy keeps the fake. Secrets are mapped into the child process only. Rejected: hosted Checkout automation with a browser (flaky, adds a dependency) and test clocks (renewal is not a handled flow).
+
+## ADR-042 MCP tools are query endpoints; transports are in-process and stdio (v2)
+
+The six tools are `defineQuery` endpoints (`mcp.<tool>`), so context checks, the permission matrix, Zod input, the tenant transaction (RLS) and the isolation, permission and inventory suites apply without a second pipeline. `createTeamboardMcp(ctx)` serves them over any SDK transport; the in-app agent calls `callTool` in-process and the claude-cli provider launches `scripts/mcp-stdio.ts` through `--mcp-config`. No HTTP route: a network endpoint would need its own auth and gains nothing. SDK pinned at 1.32.2.
+
+## ADR-043 The MCP server is read-only (v2)
+
+Tools only read through the tenant-scoped repository and are annotated `readOnlyHint`. No tool creates, updates or deletes; changes still go through the same actions as manual edits after a user confirms (invariant 5). Free text in results is tagged untrusted and truncated. Rejected: write tools behind a confirmation flag, because task text is attacker-controlled input and a model could be steered to call them.
+
+## ADR-044 The organization is bound outside the model's reach (v2)
+
+The in-app path builds one `OrgContext` from the session when a run starts and closes over it; stdio binds from an HMAC-signed, expiring launch token (secret: `BETTER_AUTH_SECRET`) minted from a session context, then re-reads the membership from the database so a removed member loses access. Tool inputs are strict objects without organization or user fields, so a model-supplied org is rejected, not ignored. Tests drive a fake agent that obeys injected task text.
+

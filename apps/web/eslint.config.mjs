@@ -129,6 +129,10 @@ const boundaries = [
     rules: { ...restrict(authSchema, systemSchema, mint, barrel), ...ownerUrl },
   },
   {
+    files: ["src/server/mcp/launch.ts"],
+    rules: { ...restrict(authSchema, systemSchema, mint, orgs, barrel), ...ownerUrl },
+  },
+  {
     files: ["src/server/kit/system-context.ts"],
     rules: { ...restrict(authSchema, systemSchema, orgs, barrel), ...ownerUrl },
   },
