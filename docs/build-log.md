@@ -28,15 +28,15 @@
 
 - T03: permission matrix and error codes in `packages/shared` (subpath exports map declared for all seven subpaths), Better Auth config with roles generated from the matrix, transaction-bound adapter (worked, no fallback), branded `OrgContext`, HTTP allowlist, DB rate limit.
 - T04: `defineAction`/`defineQuery`/`defineRoute`, registry, JSON invocation log, ESLint import boundaries proven by fixture tests.
-| M04a | T07 | task/m04a-ui-primitives | #2 | merged (1 review loop: StatusBadge AA contrast; ~1k lines) |
-| M02 | T03+T04 | task/m02-auth-kit | #3 | merged (1 review loop: lint-boundary bypasses, runtime app-role check, branded OrgContext; ~2k additions) |
+  | M04a | T07 | task/m04a-ui-primitives | #2 | merged (1 review loop: StatusBadge AA contrast; ~1k lines) |
+  | M02 | T03+T04 | task/m02-auth-kit | #3 | merged (1 review loop: lint-boundary bypasses, runtime app-role check, branded OrgContext; ~2k additions) |
 
 ### M03 (T05 + T06): suites, kit helpers, organization endpoints
 
 - T05: endpoint inventory (fake-registry proofs of each failure mode), isolation suite (app role and owner role), permission suite (4 roles x org endpoints, anonymous, public route checks), harness world with real Better Auth sessions; health and the auth handler are registered `defineRoute`s.
 - T06: `writeAudit`, `assertWithinLimit`, `consumeAiAction`, `rateLimit`, `systemOrgContext`/`enterOrg`; `org.current/listMine/create/setActive/delete`. A relative `./system-context` import slipped past the lint pattern; fixed with a fixture.
-| M05a | T09 | task/m05a-seed | #4 | merged (approved first pass) |
-| M03 | T05+T06 | task/m03-suites-org | #5 | merged (1 review loop: inventory scan bypasses; OrgContext brand now enforced at runtime via WeakSet) |
+  | M05a | T09 | task/m05a-seed | #4 | merged (approved first pass) |
+  | M03 | T05+T06 | task/m03-suites-org | #5 | merged (1 review loop: inventory scan bypasses; OrgContext brand now enforced at runtime via WeakSet) |
 
 ### M09 (T15 + T21): billing provider and webhook pipeline
 
@@ -67,3 +67,10 @@
 
 - T24: `ai.draftTask` (NL task draft; `ai:use` declared, `task:create` checked in the handler; quota charged inside a savepoint so a yield-nothing call is refunded). T25: `ai.summary` NDJSON weekly summary (counts from SQL, validated items only, no-activity short circuit, replay miss is 404 with refund).
 - Security review fix: `ai.summary` also checks `ai:use` before loading input (viewers hold `board:read` but not `ai:use`); DB test pins viewer 403 with `usage_counters` and `ai_calls` untouched. The daily guard is not refunded by the savepoint (own connection); comment corrected.
+
+### M16b (T26): eval runner and score gate
+
+- `pnpm evals --suite nl|summary|injection --split dev|heldout --provider claude-cli|replay|fake [--limit N] [--out DIR] [--no-judge]`; `pnpm evals:check` (passes with warnings while `REQUIRED` is false and nothing is committed; a committed miss or stale hash fails).
+- Scorers: schema-valid rate, per-field and overall exact match, invented assignees, unresolved-flag rate, citation validity, injection markers (followed, leak, outside IDs), sonnet faithfulness judge; latency p50/p95 and median cost per run. Evals tests are their own Vitest project (`evals/vitest.config.ts`) inside `pnpm test`.
+- Review fix: `evals:check` fails any compared run with `errors > 0`, required or not (errored injection cases scored as passes).
+- Product subject wired after T24/T25 merged (`evals/runner/product.ts`); no scores yet: T33 records, runs held-out, publishes `docs/evals.md` and adds the CI job.

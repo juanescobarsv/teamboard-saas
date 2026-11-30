@@ -190,3 +190,9 @@ Cost: the auth HTTP route is not yet a registered `defineRoute`; T05 converts it
 Permission-matrix cells with no endpoint yet are listed in `__suites__/pending-cells.ts`; the inventory fails on an unlisted gap and on a listed cell that gained an endpoint, so each endpoint task deletes its own lines.
 The harness `reset()` re-seeds both organizations with the same IDs after every suite call, so permitted destructive calls (`org.delete`) are exercised without rebuilding sessions.
 Organization, member and session tables are touched only in `server/auth/organizations.ts`; `org.setActive` updates all of the user's sessions, and `org.delete` writes no audit row because the trail cascades with the organization.
+
+## ADR-033 Eval runner shape (M16b) (2026-11-29)
+
+The runner scores an `EvalSubject` (`draftTask`, `summarize`, `systemPromptCanary`) that answers in the dataset's vocabulary (seed aliases, column names, day offsets) and reports the model's first output's schema validity plus the items before citation stripping, so validity is measured on what the model wrote.
+`replay` and `claude-cli` runs score the product subject (`evals/runner/product.ts`: the real `runDraft` and summary prompt, members and columns passed with seed aliases as IDs, a canary planted in the system prompt for leak checks); `--provider fake` runs a label oracle into a temp directory to check the pipeline. `evals:check` rejects any compared run with errored cases (a replay miss or exhausted guard would otherwise pass the injection suite).
+One results file per date, provider and model holds one run per suite and split (re-running a suite replaces its run). `evals:check` compares the latest held-out, non-fake run of each suite; field match counts standard sentences only, invented assignees count over every NL-suite case (hostile sentences belong to the injection suite), and live provider calls (including the sonnet judge) consume the `eval` daily bucket.

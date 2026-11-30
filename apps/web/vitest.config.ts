@@ -19,7 +19,7 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
-          include: ["src/{lib,server,db,test}/**/*.test.ts", "evals/dataset.test.ts"],
+          include: ["src/{lib,server,db,test}/**/*.test.ts"],
           globalSetup: ["./src/test/global-setup.ts"],
           testTimeout: 30_000,
           hookTimeout: 30_000,
@@ -34,6 +34,7 @@ export default defineConfig({
           setupFiles: ["./vitest.setup.ts"],
         },
       },
+      "./evals/vitest.config.ts",
     ],
   },
 });
