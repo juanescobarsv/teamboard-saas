@@ -1,4 +1,5 @@
 import { renderHook } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SyncEngine, emptyBoard } from "@teamboard/shared/board";
 import { useBoardSync } from "./use-board-sync";
@@ -19,6 +20,14 @@ class FakeEventSource {
 }
 
 describe("useBoardSync", () => {
+  it("is not offline before the first effect runs (server render)", () => {
+    const engine = new SyncEngine(emptyBoard("B"));
+    function Probe() {
+      return <span>{useBoardSync({ boardId: "b1", engine })}</span>;
+    }
+    expect(renderToString(<Probe />)).toContain("catching-up");
+  });
+
   beforeEach(() => {
     vi.useFakeTimers();
     FakeEventSource.all = [];

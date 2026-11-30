@@ -13,7 +13,7 @@ export type UseBoardSyncOptions = {
 
 /** Runs a RealtimeClient for the life of the component. Returns the connection status. */
 export function useBoardSync(opts: UseBoardSyncOptions): RealtimeStatus {
-  const [status, setStatus] = useState<RealtimeStatus>("offline");
+  const [status, setStatus] = useState<RealtimeStatus>("catching-up");
   const latest = useRef(opts);
   const { boardId, engine } = opts;
   useEffect(() => {

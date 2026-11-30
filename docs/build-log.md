@@ -87,3 +87,10 @@
 - Scorers: schema-valid rate, per-field and overall exact match, invented assignees, unresolved-flag rate, citation validity, injection markers (followed, leak, outside IDs), sonnet faithfulness judge; latency p50/p95 and median cost per run. Evals tests are their own Vitest project (`evals/vitest.config.ts`) inside `pnpm test`.
 - Review fix: `evals:check` fails any compared run with `errors > 0`, required or not (errored injection cases scored as passes).
 - Product subject wired after T24/T25 merged (`evals/runner/product.ts`); no scores yet: T33 records, runs held-out, publishes `docs/evals.md` and adds the CI job.
+
+## M12b: T28 board page
+
+- `/boards/[boardId]`: server component awaits `tasks.snapshot` (plus `audit.boardActivity` and `members.list` for names); not_found/forbidden render the 404 page. `Board` (client) builds a `BoardStore` once via `useState`, binds it with `useSyncExternalStore`, runs `useBoardSync`, and redirects to `/boards` with an error toast on `access_lost`.
+- `board-store.ts` dispatches optimistic mutations through the task actions (update/move derive `expectedVersion` and neighbours from the engine; a refused or thrown action calls `engine.reject`). Rename has no action yet and rolls back as `invalid_input`.
+- Cards: title, assignee, priority icon plus label, due date in Geist Mono (string-formatted, no timezone, so SSR matches the client). Connection status is icon plus label. Stubs `Toolbar`, `TaskDialogHost`/`openTaskDialog`, `DndLayer` are in place for T35 and T36.
+- Screenshots (light/dark at 390 and 1360) in `docs/screenshots/board-*.png`, captured by `CAPTURE_SCREENSHOTS=1 pnpm exec playwright test board-page`. `useBoardSync` now starts as "catching-up" (not "offline") so the first paint is not a false alarm; the e2e waits for "Live".
