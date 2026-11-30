@@ -54,11 +54,11 @@ export function buildArgs(req: Pick<LlmRequest, "model" | "system">, streaming: 
 
 type Parsed = { text?: string; usage?: LlmUsage; model?: string };
 
-const isObj = (v: unknown): v is Record<string, unknown> =>
+export const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
-function usageOf(u: unknown): LlmUsage | undefined {
+export function usageOf(u: unknown): LlmUsage | undefined {
   if (!isObj(u)) return undefined;
   return {
     inputTokens:
@@ -68,7 +68,7 @@ function usageOf(u: unknown): LlmUsage | undefined {
 }
 
 /** Reads the final `result` object (single `json` document or the last `stream-json` line). */
-function parseResult(obj: unknown): Parsed {
+export function parseResult(obj: unknown): Parsed {
   if (!isObj(obj) || obj.type !== "result") throw new LlmError("unparsable", "no result object");
   if (obj.is_error === true) throw new LlmError("exit", "claude reported an error result");
   const modelUsage = isObj(obj.modelUsage) ? Object.keys(obj.modelUsage)[0] : undefined;
@@ -79,7 +79,7 @@ function parseResult(obj: unknown): Parsed {
   };
 }
 
-function parseJson(line: string): unknown {
+export function parseJson(line: string): unknown {
   try {
     return JSON.parse(line);
   } catch {
@@ -88,7 +88,7 @@ function parseJson(line: string): unknown {
 }
 
 /** Spawns the CLI and yields stdout lines; resolves cleanly only on exit code 0 within the timeout. */
-async function* runLines(
+export async function* runLines(
   path: string,
   args: string[],
   input: string,

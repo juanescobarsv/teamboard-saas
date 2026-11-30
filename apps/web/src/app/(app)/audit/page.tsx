@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { can } from "@teamboard/shared/permissions";
+import { AuditDigestView } from "@/components/ai/audit-digest-view";
 import { AuditTable } from "@/components/audit/audit-table";
 import { ErrorState, Panel } from "@/components/ui";
 import { resolveOrgContext } from "@/server/auth/org-context";
@@ -24,8 +25,11 @@ export default async function AuditPage({
   }
   const names = members.ok ? Object.fromEntries(members.data.map((m) => [m.userId, m.name])) : {};
   return (
-    <Panel title="Audit log">
-      <AuditTable events={res.data.events} names={names} nextCursor={res.data.nextCursor} />
-    </Panel>
+    <div className="flex flex-col gap-4">
+      {can(ctx.role, "ai", "use") && <AuditDigestView />}
+      <Panel title="Audit log">
+        <AuditTable events={res.data.events} names={names} nextCursor={res.data.nextCursor} />
+      </Panel>
+    </div>
   );
 }

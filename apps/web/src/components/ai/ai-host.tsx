@@ -62,6 +62,21 @@ export function AiHost({ boardId, store, columns, names, role, ai }: AiHostProps
         }),
       );
     }
+    if (canSummarize) {
+      for (const [id, title, path] of [
+        ["ai.triage", "Triage backlog", "triage"],
+        ["ai.bottlenecks", "Find bottlenecks", "bottlenecks"],
+      ] as const) {
+        offs.push(
+          registerCommand({
+            id,
+            title,
+            permission: ["ai", "use"],
+            run: () => routerRef.current.push(`/boards/${boardId}/${path}`),
+          }),
+        );
+      }
+    }
     return () => offs.forEach((off) => off());
   }, [boardId, canDraft, canSummarize]);
 

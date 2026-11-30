@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { OrgTx } from "@/db/tx";
 import { auditEvents } from "@/db/schema/tenant";
 
@@ -119,4 +119,18 @@ export async function listBoardAudit(
     .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
     .limit(limit);
   return found.map(toRow).map(strip);
+}
+
+/** The subset of `ids` that are audit events of `organizationId`; the citation allowlist of a digest. */
+export async function existingAuditIds(
+  tx: OrgTx,
+  organizationId: string,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await tx
+    .select({ id: auditEvents.id })
+    .from(auditEvents)
+    .where(and(eq(auditEvents.organizationId, organizationId), inArray(auditEvents.id, [...ids])));
+  return new Set(rows.map((r) => r.id));
 }

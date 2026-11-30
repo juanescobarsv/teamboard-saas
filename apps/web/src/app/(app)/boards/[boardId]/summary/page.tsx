@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { can } from "@teamboard/shared/permissions";
+import { BoardAiNav } from "@/components/ai/agent-parts";
 import { SummaryView } from "@/components/ai/summary-view";
 import { ErrorState } from "@/components/ui";
 import { resolveOrgContext } from "@/server/auth/org-context";
@@ -20,12 +21,15 @@ export default async function SummaryPage({ params }: { params: Promise<{ boardI
   const usage = await aiUsage.run(ctx, {});
   const taskIds = Object.fromEntries(snap.data.tasks.map((t) => [`T${t.number}`, t.id]));
   return (
-    <SummaryView
-      boardId={boardId}
-      boardName={snap.data.board.name}
-      taskIds={taskIds}
-      usage={usage.ok ? usage.data : { used: 0, limit: 0 }}
-      canGenerate={can(ctx.role, "ai", "use")}
-    />
+    <div className="flex flex-col gap-4">
+      <BoardAiNav boardId={boardId} current="summary" />
+      <SummaryView
+        boardId={boardId}
+        boardName={snap.data.board.name}
+        taskIds={taskIds}
+        usage={usage.ok ? usage.data : { used: 0, limit: 0 }}
+        canGenerate={can(ctx.role, "ai", "use")}
+      />
+    </div>
   );
 }

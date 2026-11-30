@@ -208,3 +208,10 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 - Tests: metrics, recorder, input-schema unit tests; a database suite (per-tool, isolation, injection with an obeying fake agent, SDK client over an in-memory transport, launch token). The tools join the inventory, isolation and permission suites through `__cases__/mcp.cases.ts`.
 - Next task (AI features) calls `createTeamboardMcp(ctx)`, `callTool` and `recorder.calls()`; `mintLaunchToken` and `mcpConfigFor` build the claude-cli `--mcp-config`.
 
+
+## v2: AI triage, bottleneck detection and weekly audit summary on the MCP server
+
+- Added `server/ai/agent/**` (runner, validators, prompts), `endpoints/ai-agent.ts` (`ai.triageRun`, `ai.bottlenecksRun`, `ai.auditDigest`, `ai.triageApply`), `_actions/ai-agent.ts`, shared schemas `packages/shared/src/agent.ts`, pages `/boards/[boardId]/triage` and `/bottlenecks`, an audit summary panel on `/audit`, ADR-045 to ADR-047, architecture section 3f. No new dependency.
+- Live path verified with the real `claude` CLI 2.1.332 against a seeded local Postgres: tool use over the stdio MCP server, 2 tool calls, about 10k input tokens per triage run. Committed recordings in `apps/web/fixtures/llm/agent` come from those runs (`scripts/record-agent.ts --provider claude-cli`).
+- Tests: runner and validators (stub CLI, argument flags), endpoint suite on real Postgres (injection, foreign ids, approval, audit atomicity, evidence redaction, tool cap, quota), UI component tests, plus the isolation, permission and inventory suites with the four new endpoints.
+- Local run: typecheck, lint, build green; `pnpm test` 151 shared + 1061 web passed (12 skipped, no DB-free path lost); e2e `triage.spec.ts` 1 of 1 passed against the production build. Free plan allows 10 AI actions a month, so a demo org runs out after 10 agent runs.

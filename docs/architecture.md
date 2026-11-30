@@ -230,6 +230,28 @@ flowchart LR
 - Free text (task titles, column and member names, audit summaries) is returned as `{untrusted: true, text}`, cut to 120 characters (300 for audit summaries), with a notice that it is data. Result sizes are bounded by a `limit` (at most 50) and a scan cap of 1000 tasks (`truncated` flags it).
 - stdio (`scripts/mcp-stdio.ts`): the org comes from a signed, expiring launch token minted from a session context; the process re-reads the membership (fresh role) before binding.
 
+### 3f. AI agent features (ADR-045 to ADR-047)
+
+```mermaid
+flowchart LR
+  ui["Triage / Bottlenecks / Audit summary pages"] -->|"server action, session ctx"| act["ai.triageRun, ai.bottlenecksRun, ai.auditDigest"]
+  act --> gate["ai:use, authorizeAiCall: monthly quota, daily guard"]
+  gate --> run["runAgent, cap 8 tool calls, per-feature tool allowlist"]
+  run -->|"claude-cli: stdio MCP, --tools '' + allowedTools"| mcp["MCP read tools (3e)"]
+  run -->|"replay / fake: recorded trace, in-process"| mcp
+  mcp --> rec["ToolCallRecorder"]
+  run --> val["Zod + allowlist validation: task numbers, members, evidence seqs, audit ids"]
+  val --> out["suggestions / findings / digest + evidence"]
+  out -->|"human approves one suggestion"| apply["ai.triageApply (task:update)"]
+  apply -->|"same transaction"| w["task update + board event + audit task.triage_applied"]
+```
+
+- Features: `backlog_triage` (suggest priority and assignee), `sprint_bottlenecks` (growing queues, stale or overdue tasks, overloaded assignees), `audit_digest` (weekly summary of `audit_events`). Each run gates on `ai:use` (digest: `audit:read` and `ai:use`), consumes one monthly action, consumes the daily guard when live, and writes one `ai_calls` row (tokens, cost estimate) and one `ai.*_generated` audit event.
+- The model has no organization argument. In-process runs close over the session `OrgContext`; the live path launches `claude -p` with `--tools ""`, `--strict-mcp-config`, `--allowedTools` limited to the feature's read tools and a signed launch token. More than 8 tool calls stops the run; a tool outside the feature's allowlist is refused and recorded.
+- Nothing is applied by a run. A suggestion names a task by its board number; the server resolves it against the open tasks of that board, drops unknown or duplicate ones, and drops any assignee that is not a member. `ai.triageApply` (`task:update`) applies one approved suggestion through the locked board path and writes `task.triage_applied`, with the run id and provider as source, in the same transaction. It is idempotent per (run, task).
+- Evidence is the recorder's list (name, arguments, result digest). Bottleneck findings cite call numbers and are dropped without a recorded successful call. Roles without `audit:read` receive digests only: arguments and previews are removed on the server. Digest citations are checked against `audit_events` of the organization; foreign or unknown ids are stripped and an item left without one is dropped.
+- Replay: `fixtures/llm/agent/*.json` hold the trace of a real `claude-cli` run per seeded board and organization (tool calls plus answer, keyed by `sha256(feature + prompt)`; prompts carry the board or organization name, no IDs). Replay re-runs the calls against the live database, so the evidence is real.
+
 ## 4. Data model (Drizzle, `apps/web/src/db/schema`)
 
 IDs are `text` (Better Auth IDs are text; ours are server-generated UUIDs). Every table is in exactly one class; a catalog test fails on an unclassified table.

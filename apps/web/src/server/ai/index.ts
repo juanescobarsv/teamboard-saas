@@ -1,4 +1,5 @@
 import { AI_PROVIDER_IDS, type AiProviderId } from "@teamboard/shared/ai";
+import { RECORDINGS as AGENT_RECORDINGS } from "../../../fixtures/llm/agent";
 import { RECORDINGS } from "../../../fixtures/llm/replay";
 import { createClaudeCliProvider, type ClaudeCliOptions } from "./claude-cli";
 import { createFakeProvider } from "./fake";
@@ -59,7 +60,7 @@ export function instrument(inner: LlmProvider): LlmProvider {
 export function createProvider(id: AiProviderId, opts: ProviderOptions = {}): LlmProvider {
   switch (id) {
     case "replay":
-      return instrument(createReplayProvider(opts.recordings ?? RECORDINGS));
+      return instrument(createReplayProvider(opts.recordings ?? { ...RECORDINGS, ...AGENT_RECORDINGS }));
     case "fake":
       return instrument(opts.fake ?? createFakeProvider());
     case "claude-cli":

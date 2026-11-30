@@ -34,12 +34,18 @@ export function mintLaunchToken(
 }
 
 /** The `--mcp-config` JSON for a stdio launch of `scripts/mcp-stdio.ts`. */
-export function mcpConfigFor(token: string, command = "pnpm"): string {
+export function mcpConfigFor(token: string, command = "pnpm", webDir?: string): string {
   return JSON.stringify({
     mcpServers: {
       teamboard: {
         command,
-        args: ["--filter", "@teamboard/web", "exec", "tsx", "scripts/mcp-stdio.ts"],
+        // `webDir` lets a launcher whose cwd is outside the workspace (the claude CLI runs in tmp) find it.
+        args: [
+          ...(webDir ? ["--dir", webDir] : ["--filter", "@teamboard/web"]),
+          "exec",
+          "tsx",
+          "scripts/mcp-stdio.ts",
+        ],
         env: { [LAUNCH_TOKEN_ENV]: token },
       },
     },

@@ -244,3 +244,15 @@ Tools only read through the tenant-scoped repository and are annotated `readOnly
 
 The in-app path builds one `OrgContext` from the session when a run starts and closes over it; stdio binds from an HMAC-signed, expiring launch token (secret: `BETTER_AUTH_SECRET`) minted from a session context, then re-reads the membership from the database so a removed member loses access. Tool inputs are strict objects without organization or user fields, so a model-supplied org is rejected, not ignored. Tests drive a fake agent that obeys injected task text.
 
+## ADR-045 One agent runner; replay re-executes recorded tool calls in-process (v2)
+
+`runAgent` serves the three features. Live (`claude-cli`) it launches `claude -p` against the stdio MCP server with built-in tools off and only the feature's read tools allowed, and records calls from the event stream. Replay and fake return a trace (calls plus answer) that the runner executes through `createTeamboardMcp`, so a deployed demo shows real evidence without a model. At most 8 tool calls per run; tools outside the feature's list are refused and recorded. Rejected: a multi-turn replay keyed on tool results (keys would drift with ages and dates).
+
+## ADR-046 Triage suggestions are never applied by the run; approval is per suggestion (v2)
+
+Task text is attacker-controlled, so the run only reads. The answer names tasks by board number and is validated against the open tasks and members of the org; the rest is dropped. `ai.triageApply` needs `task:update`, takes one suggestion, runs through the locked, versioned update path and writes `task.triage_applied` (run id, provider as source) in the same transaction. The provider in the audit event comes from the run row, not the client. Rejected: persisting suggestions server-side (a second state to expire and secure; the approving human is already authorized).
+
+## ADR-047 Evidence is the recorded tool calls; citations are checked against the org's data (v2)
+
+A bottleneck finding cites call numbers and survives only with a recorded, successful call. Arguments and result previews are removed for roles without `audit.read`. Digest citations are audit event ids checked against `audit_events` of the organization; unknown or foreign ids are stripped and an item with none left is dropped. Recordings are real `claude-cli` runs kept in `fixtures/llm/agent`, separate from the T33 set so its provider assertions stay true.
+

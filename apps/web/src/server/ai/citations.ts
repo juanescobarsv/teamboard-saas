@@ -8,10 +8,10 @@ export type LineResult =
  * Keeps only citations that name a task of the input set; the rest are removed and reported. The
  * model never decides what counts as a valid citation.
  */
-export function stripCitations(
-  item: SummaryItem,
+export function stripCitations<T extends { citations: string[] }>(
+  item: T,
   allowed: ReadonlySet<string>,
-): { item: SummaryItem; removed: string[] } {
+): { item: T; removed: string[] } {
   const kept: string[] = [];
   const removed: string[] = [];
   for (const c of item.citations) {

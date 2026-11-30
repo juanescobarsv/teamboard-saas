@@ -1,1 +1,5 @@
 timestamp	phase	decision	why	evidence	result
+2026-11-30T14:26:43Z	v2-ai-triage	agent runner	One runner; live=claude-cli over stdio MCP, replay/fake=recorded trace executed in-process	Deployed demo needs real evidence without a model; keys must not drift with tool results	docs/decisions.md ADR-045	adopted
+2026-11-30T14:26:43Z	v2-ai-triage	triage apply	Run never writes; ai.triageApply per suggestion, audit task.triage_applied same tx	Task text is untrusted; approver is already authorized	docs/decisions.md ADR-046; ai-agent.db.test.ts	adopted
+2026-11-30T14:26:43Z	v2-ai-triage	evidence and citations	Findings cite recorded call seqs; digest citations checked against org audit_events; args/preview hidden without audit.read	Model output is untrusted; evidence must be real	docs/decisions.md ADR-047	adopted
+2026-11-30T14:26:43Z	v2-ai-triage	recordings	Committed fixtures/llm/agent are real claude-cli runs, own index, separate from T33 set	T33 test asserts every recording in its set is claude-cli	apps/web/fixtures/llm/agent	adopted
