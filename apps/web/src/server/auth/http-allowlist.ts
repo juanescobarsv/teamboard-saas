@@ -1,9 +1,7 @@
 /**
  * The Better Auth HTTP handler answers only these endpoints (ADR-014). Organization mutations go
  * through our own actions (seat limits, audit), so every organization plugin path is a 404 here.
- *
- * TODO(T10): ADR-014 allows demo sign-in when DEMO_MODE is on; extend this set conditionally
- * (off by default, with a test asserting it) when the demo sign-in path lands.
+ * The demo sign-in path (ADR-014) is added only when demo mode is on; see `DEMO_ALLOWLIST_ENTRY`.
  */
 export const AUTH_HTTP_ALLOWLIST: ReadonlySet<string> = new Set([
   "POST /sign-up/email",
@@ -11,6 +9,9 @@ export const AUTH_HTTP_ALLOWLIST: ReadonlySet<string> = new Set([
   "POST /sign-out",
   "GET /get-session",
 ]);
+
+/** Allowed in addition to the set above, only when `DEMO_MODE` is on. */
+export const DEMO_ALLOWLIST_ENTRY = "POST /demo/sign-in";
 
 const BASE = "/api/auth";
 
@@ -21,14 +22,21 @@ export function authSubPath(url: string): string {
   return rel.length > 1 ? rel.replace(/\/+$/, "") : rel;
 }
 
-export function isAllowedAuthRequest(method: string, url: string): boolean {
-  return AUTH_HTTP_ALLOWLIST.has(`${method.toUpperCase()} ${authSubPath(url)}`);
+export function isAllowedAuthRequest(method: string, url: string, demo = false): boolean {
+  const key = `${method.toUpperCase()} ${authSubPath(url)}`;
+  return AUTH_HTTP_ALLOWLIST.has(key) || (demo && key === DEMO_ALLOWLIST_ENTRY);
 }
 
+export type AllowlistOptions = { demo?: boolean | (() => boolean) };
+
 /** Wraps a Better Auth handler so that anything outside the allowlist is a plain 404. */
-export function allowlistedHandler(handler: (req: Request) => Promise<Response>) {
+export function allowlistedHandler(
+  handler: (req: Request) => Promise<Response>,
+  opts: AllowlistOptions = {},
+) {
   return async (req: Request): Promise<Response> => {
-    if (!isAllowedAuthRequest(req.method, req.url)) {
+    const demo = typeof opts.demo === "function" ? opts.demo() : (opts.demo ?? false);
+    if (!isAllowedAuthRequest(req.method, req.url, demo)) {
       return Response.json(
         { ok: false, error: { code: "not_found", message: "not_found" } },
         { status: 404 },

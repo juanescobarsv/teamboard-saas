@@ -37,3 +37,39 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: teamboard
+          POSTGRES_PASSWORD: teamboard
+          POSTGRES_DB: teamboard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U teamboard -d teamboard"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      # Playwright global setup recreates a dedicated database on this server and seeds it.
+      DATABASE_URL_TEST: postgres://teamboard:teamboard@localhost:5432/teamboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @teamboard/shared build
+      - run: pnpm --filter @teamboard/web exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm test:e2e
+      - name: Upload traces and report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: |
+            apps/web/test-results/
+            apps/web/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

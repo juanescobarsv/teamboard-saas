@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { assertAppRole } from "@/db/assert-app-role";
 import { getDb } from "@/db/client";
+import { getEnv } from "@/lib/env";
 import { getAuth } from "@/server/auth/auth";
 import { allowlistedHandler } from "@/server/auth/http-allowlist";
 import { defineRoute } from "@/server/kit/endpoint";
@@ -23,7 +24,9 @@ export const health = defineRoute({
 });
 
 const authParams = z.looseObject({});
-const authHandler = allowlistedHandler((req) => getAuth().handler(req));
+const authHandler = allowlistedHandler((req) => getAuth().handler(req), {
+  demo: () => getEnv().DEMO_MODE,
+});
 
 /** Better Auth's HTTP surface, behind the allowlist (ADR-014). Authentication is its own concern. */
 export const authGet = defineRoute({

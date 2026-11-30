@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect } from "vitest";
 import { defineCases } from "../__suites__/cases";
+import { getEnv } from "@/lib/env";
 import { authGet, authPost } from "../system";
 
 const url = (path: string) => `http://localhost:3000/api/auth${path}`;
@@ -55,6 +56,11 @@ export default defineCases("auth-http", {
       ]) {
         const res = await authPost.handler(json(path, {}, { cookie }));
         expect(res.status, `POST ${path}`).toBe(404);
+      }
+      // Demo sign-in is part of the HTTP surface only with DEMO_MODE on (T10); the suite runs it off.
+      if (!getEnv().DEMO_MODE) {
+        const demo = await authPost.handler(json("/demo/sign-in", { email }, { cookie }));
+        expect(demo.status, "POST /demo/sign-in").toBe(404);
       }
       expect((await authPost.handler(json("/sign-out", {}, { cookie }))).status).toBe(200);
     },

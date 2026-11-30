@@ -42,3 +42,8 @@
 
 - T15: `BillingProvider` interface, fake provider over `fake_billing_objects` (control surface: `completeCheckout`, `failPayment`, `recoverPayment`, `deleteSubscription`, `redeliver`, `replaySequence`), signing helpers, `planFromSubscription` (ADR-020) and the seed's fake customer and `sub_seed_acme`. The `stripe` slot answers `unavailable` until T31.
 - T21: `handleWebhookRequest` (verify raw body, resolve organization, upsert event and job in one transaction, 200), job runner (SKIP LOCKED, backoff, stale-lock reclaim, `after()`), processor (advisory lock, re-fetch, state-change-only write and audit). The processor picks the customer's current subscription (live, then newest) from the event's and the row's subscription, so any delivery order ends in the same state.
+
+### M05b (T10 + T11): auth pages and e2e harness
+
+- T10: sign-in, sign-up, onboarding and org switcher; demo sign-in plugin (`server/auth/demo-plugin.ts`) registered and allowlisted only with `DEMO_MODE`, seed-manifest emails only, rate limited. Onboarding lives at `app/onboarding` (outside `(app)`, whose layout redirects org-less users there, so inside it would loop). Sign-up now shares the `AUTH_RATE_LIMIT_SIGN_IN_MAX` env.
+- T11: Playwright runs a production build against a dedicated `teamboard_e2e` database recreated from `DATABASE_URL_TEST`; fixtures `sessions(n)`, `demoSignIn`, `signUp`; CI job `e2e`.

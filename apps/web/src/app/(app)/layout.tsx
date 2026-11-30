@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       role={org.role}
       orgSlot={
         <Suspense fallback={<Skeleton className="h-5 w-32" />}>
-          <OrgHeader ctx={org} />
+          <OrgHeader ctx={org} user={user} />
         </Suspense>
       }
     >
