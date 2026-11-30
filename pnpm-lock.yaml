@@ -300,6 +300,9 @@ importers:
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1(@noble/hashes@2.4.0)
+      lighthouse:
+        specifier: ^13.6.0
+        version: 13.6.0(proxy-agent@8.0.3(supports-color@7.2.0))(supports-color@7.2.0)
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5

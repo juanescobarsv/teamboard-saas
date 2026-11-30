@@ -10,17 +10,20 @@
   color-scheme: dark;
   --bg: #0b0b0c; --surface: #111113; --raised: #18181b; --border: #232327; --border-strong: #313137;
   --text: #ededef; --text-2: #a3a3ad; --text-3: #80808b; --accent: #8c96ff; --on-accent: #0b0b0c;
+  --color-critical: #f06b6c; /* AA text on every dark surface (H2) */
 }
 [data-theme="light"] {
   color-scheme: light;
   --bg: #fbfbfc; --surface: #ffffff; --raised: #f3f3f5; --border: #e7e7eb; --border-strong: #d5d5db;
   --text: #111113; --text-2: #55555f; --text-3: #6b6b76; --accent: #4450d6; --on-accent: #ffffff;
+  --color-critical: #c42a2b; /* AA text on every light surface (H2) */
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     color-scheme: light;
     --bg: #fbfbfc; --surface: #ffffff; --raised: #f3f3f5; --border: #e7e7eb; --border-strong: #d5d5db;
     --text: #111113; --text-2: #55555f; --text-3: #6b6b76; --accent: #4450d6; --on-accent: #ffffff;
+    --color-critical: #c42a2b;
   }
 }
 body { background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 13px; line-height: 1.45; letter-spacing: -0.003em; }

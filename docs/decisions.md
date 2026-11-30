@@ -211,3 +211,7 @@ The price table was verified against the Claude API pricing page (Haiku 5.5, Son
 ## ADR-036 Replay summary window ends at the seed reference instant (M20c)
 
 The summary prompt carries day offsets relative to "now", and the demo recordings were made with now = the seed reference instant (ADR-035). With the real clock a replayed summary missed as soon as the calendar day moved past the seed. In `replay` mode, when `SEED_REFERENCE_DATE` is set, `summaryNow()` returns that date at 12:00 UTC (the rule `db:seed` uses); live providers always use the real clock. Without the variable the behaviour is unchanged. The e2e server sets it, so flow 3 gets a recorded summary.
+
+## ADR-037 Exhausted monthly AI quota refuses replay too; H4 "replay keeps working" is for the daily guard (H4)
+
+The PRD (replay keeps working when budgets run out) and architecture (every call, replay included, consumes a monthly AI action) disagree. Decision: the monthly quota applies to replay, so an exhausted quota returns `limit_reached` with the upgrade prompt in every mode; the daily guard is live-only, so replay still works when it is exhausted. H4 e2e asserts replay only in the daily-guard case.

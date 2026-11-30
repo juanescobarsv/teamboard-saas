@@ -87,3 +87,29 @@ jobs:
             apps/web/playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+  lighthouse:
+    # H1: mobile Lighthouse on /sign-in and a seeded board against the production build.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: teamboard
+          POSTGRES_PASSWORD: teamboard
+          POSTGRES_DB: teamboard
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U teamboard -d teamboard"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL_TEST: postgres://teamboard:teamboard@localhost:5432/teamboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @teamboard/shared build
+      - run: pnpm --filter @teamboard/web exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm --filter @teamboard/web test:e2e:lighthouse

@@ -390,7 +390,7 @@ Versions: pinned where ADR-003 decided them; otherwise verify latest stable at i
 | `react-markdown`                                           | web     | verify latest stable at install; no raw HTML plugin                   |
 | `@opentelemetry/api`                                       | web     | verify latest stable at install; no SDK                               |
 | `@vercel/functions`                                        | web     | verify at install; pool lifecycle helper if present, otherwise omit   |
-| `@axe-core/playwright`, `@lhci/cli`                        | web dev | Harden phase                                                          |
+| `@axe-core/playwright`, `lighthouse`                        | web dev | Harden phase                                                          |
 | `@neondatabase/serverless`                                 | web     | removed (ADR-015)                                                     |
 
 Scripts: `setup` (fill blank local secrets in `.env`, migrate, roles, seed), `db:generate`, `db:migrate` (drizzle-orm migrator, not `drizzle-kit migrate`), `db:setup-roles`, `db:seed`, `evals`, `evals:check`, `evals:record`, `measure:realtime`, `test`, `test:e2e`.
