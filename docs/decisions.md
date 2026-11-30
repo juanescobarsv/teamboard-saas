@@ -219,3 +219,7 @@ The PRD (replay keeps working when budgets run out) and architecture (every call
 ## ADR-038 Coverage floors by glob, web floors gated on the test database (H6)
 
 Core logic named in the plan (permissions, plan limits, ordering, reducer, AI schemas, limit enforcement, webhook handler, AI validators) must clear 80% on all four metrics per file; the tenant-scoped repository clears it over its directory, because what is left there is unreachable defensive fallback code. The web thresholds are only set when `DATABASE_URL_TEST` is present: without a database the repository and handler files are mostly unexecuted and a red run would say nothing about test quality. CI always has the database, so the gate is always on there.
+
+## ADR-039 Lighthouse gate: warm-up, median of 5, CPU slowdown calibrated to the host (H1)
+
+Board TBT failed CI at 211-324 ms (budget 200) but was 0-24 ms locally. Cause: not app code (dnd-kit and cmdk are lazy; board first load is react-dom hydration only). Lighthouse's simulated 4x CPU slowdown assumes a fast host; CI runners score a BenchmarkIndex of about 2700-2900 vs 4250 on the reference machine, and react-dom evaluation took 540 ms there vs 170-200 ms, with per-run TBT ranging 42-360 ms in one job. Decision: budgets unchanged; the audit discards one warm-up run, takes the median of 5, and sets `cpuSlowdownMultiplier = 4 * benchmarkIndex / 4250` (clamped to 1-4) from the warm-up's measured host benchmark, so the gate measures the app rather than the runner. No retries.
