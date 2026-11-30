@@ -11,6 +11,8 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // `@perf` specs (realtime latency over 200 mutations) are opt-in: `pnpm test:e2e:perf`.
+  grepInvert: process.env.E2E_PERF ? undefined : /@perf/,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: E2E_ORIGIN, trace: "retain-on-failure" },
