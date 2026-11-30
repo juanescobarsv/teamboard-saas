@@ -43,6 +43,11 @@
 - T15: `BillingProvider` interface, fake provider over `fake_billing_objects` (control surface: `completeCheckout`, `failPayment`, `recoverPayment`, `deleteSubscription`, `redeliver`, `replaySequence`), signing helpers, `planFromSubscription` (ADR-020) and the seed's fake customer and `sub_seed_acme`. The `stripe` slot answers `unavailable` until T31.
 - T21: `handleWebhookRequest` (verify raw body, resolve organization, upsert event and job in one transaction, 200), job runner (SKIP LOCKED, backoff, stale-lock reclaim, `after()`), processor (advisory lock, re-fetch, state-change-only write and audit). The processor picks the customer's current subscription (live, then newest) from the event's and the row's subscription, so any delivery order ends in the same state.
 
+### M07 (T13 + T20): boards and task endpoints
+
+- T13: `boards.list|create|rename|archive` (limit checked in the creating transaction under the subscription lock; four default columns, last `is_done`; audit `board.created|renamed|archived`), `/boards` page with usage meter, upgrade prompt, loading and error states. Screenshots at 390 and 1360 are not captured in this PR (no browser in the agent run); the orchestrator or e2e task should add them.
+- T20: `tasks.snapshot|create|update|move`: board row lock, `seq = last_seq + 1`, task write with `version + 1`, one `board_events` row and one audit row per mutation; `mutationId` makes replays return the stored event; stale `expectedVersion` writes nothing. Kit change: `HandlerMeta.afterCommit(fn)` so `publishBoardEvent` runs only after the transaction commits. Snapshot is one consistent read via `FOR SHARE` on the board row.
+
 ### M05b (T10 + T11): auth pages and e2e harness
 
 - T10: sign-in, sign-up, onboarding and org switcher; demo sign-in plugin (`server/auth/demo-plugin.ts`) registered and allowlisted only with `DEMO_MODE`, seed-manifest emails only, rate limited. Onboarding lives at `app/onboarding` (outside `(app)`, whose layout redirects org-less users there, so inside it would loop). Sign-up now shares the `AUTH_RATE_LIMIT_SIGN_IN_MAX` env.

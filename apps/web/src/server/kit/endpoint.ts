@@ -32,7 +32,14 @@ export type TxOf<A extends Access> = A extends { kind: "public" }
 export type AnyCtx = OrgContext | UserContext | null;
 
 /** Passed to every handler as the fourth argument. */
-export type HandlerMeta = { requestId: string; request?: Request };
+export type HandlerMeta = {
+  requestId: string;
+  request?: Request;
+  /** Runs `fn` after the handler's transaction commits (never on rollback). Errors are swallowed. */
+  afterCommit(fn: () => void): void;
+};
+
+type BaseMeta = Omit<HandlerMeta, "afterCommit">;
 
 export type Handler<A extends Access, S extends z.ZodType, O> = (
   ctx: CtxOf<A>,
@@ -78,8 +85,10 @@ async function execute<A extends Access, S extends z.ZodType, O>(
   def: Definition<A, S, O>,
   resolve: () => Promise<Resolved>,
   raw: unknown,
-  meta: HandlerMeta,
+  baseMeta: BaseMeta,
 ): Promise<Result<O>> {
+  const hooks: Array<() => void> = [];
+  const meta: HandlerMeta = { ...baseMeta, afterCommit: (fn) => void hooks.push(fn) };
   const started = performance.now();
   let ctx = null as AnyCtx;
   let result: Result<O>;
@@ -100,6 +109,13 @@ async function execute<A extends Access, S extends z.ZodType, O>(
         const data = await withOrgTx(org, (tx) =>
           def.handler(org as CtxOf<A>, tx as TxOf<A>, parsed.data, meta),
         );
+        for (const hook of hooks) {
+          try {
+            hook();
+          } catch {
+            /* a failed hint must not fail a committed mutation */
+          }
+        }
         return ok(data);
       }
       if (access.kind === "user") {

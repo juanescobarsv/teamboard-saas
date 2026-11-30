@@ -57,4 +57,24 @@ describe.skipIf(!dbAvailable)("endpoint handler runs inside withOrgTx (real Post
     expect(await ep.run(ctx, {})).toMatchObject({ ok: false, error: { code: "unavailable" } });
     expect((await t.owner.db.select().from(organization)).some((o) => o.id === slug)).toBe(false);
   });
+
+  it("does not run afterCommit hooks when the handler registers one then throws", async () => {
+    const slug = randomUUID();
+    let ran = false;
+    const ep = defineAction({
+      id: "db.rollback-hook",
+      access: { kind: "org", permission: ["board", "create"] },
+      input: z.object({}),
+      handler: async (_c, tx, _i, meta) => {
+        await tx.insert(organization).values({ id: slug, name: "n", slug });
+        meta.afterCommit(() => {
+          ran = true;
+        });
+        throw new Error("boom");
+      },
+    });
+    expect(await ep.run(ctx, {})).toMatchObject({ ok: false, error: { code: "unavailable" } });
+    expect(ran).toBe(false);
+    expect((await t.owner.db.select().from(organization)).some((o) => o.id === slug)).toBe(false);
+  });
 });
