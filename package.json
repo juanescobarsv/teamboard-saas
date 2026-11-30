@@ -39,6 +39,7 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
+    "test:stripe-live": "scripts/stripe-live.sh",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "setup": "pnpm --filter @teamboard/web run setup",

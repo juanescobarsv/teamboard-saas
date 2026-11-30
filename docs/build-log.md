@@ -196,3 +196,10 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 - Finding while recording: the replayed weekly summary is keyed on board content and window, so it only matched at about 12:00 UTC until `SEED_REFERENCE_DATE` was pinned, and it only matches a board nobody has changed; the script shows the summary first and the demo script says to reseed before re-recording.
 - Added `LICENSE` (MIT), `SECURITY.md`, `.github/dependabot.yml` (npm and github-actions, weekly, grouped), `llms.txt`, package.json description, keywords, repository, author, license and version 1.0.1. CLAUDE.md synced with the operating protocol and token-efficiency section; `docs/operating-protocol.md` copied from the factory and `docs/decision-log.tsv` created (header only).
 - Numbers in the README are unchanged from the v1.0.0 runs of 2026-11-30; none were re-measured.
+
+## v2: BillingProvider contract against Stripe Test Mode (2026-11-30)
+
+- Added `stripe-live.test.ts` (12 tests), `pnpm test:stripe-live` (`scripts/stripe-live.sh`, `apps/web/scripts/stripe-live.ts`), `docs/billing.md`, ADR-041. Skipped unless `STRIPE_LIVE=1`; no new dependency.
+- Run for real with Stripe CLI 1.55.15, a test-mode key and a local Postgres: 12 of 12 passed in 2 consecutive runs (about 15 s each). The CLI signing secret equalled the stored test webhook secret. Test customers were deleted after each run; the Pro price (lookup key `teamboard_pro_monthly_test`) stays, created once by the script.
+- No adapter bug found. One test bug: `pm_card_visa` attaches as a new payment method, so its returned ID must be used. Plan lifts are counted as free to pro audit rows, because cancel and resume also write pro rows.
+- Not covered live: hosted Checkout payment (needs a browser) and test clocks. The fake covers the rest.
