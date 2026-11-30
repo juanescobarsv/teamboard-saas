@@ -52,3 +52,7 @@
 
 - T10: sign-in, sign-up, onboarding and org switcher; demo sign-in plugin (`server/auth/demo-plugin.ts`) registered and allowlisted only with `DEMO_MODE`, seed-manifest emails only, rate limited. Onboarding lives at `app/onboarding` (outside `(app)`, whose layout redirects org-less users there, so inside it would loop). Sign-up now shares the `AUTH_RATE_LIMIT_SIGN_IN_MAX` env.
 - T11: Playwright runs a production build against a dedicated `teamboard_e2e` database recreated from `DATABASE_URL_TEST`; fixtures `sessions(n)`, `demoSignIn`, `signUp`; CI job `e2e`.
+
+### M06b (T22): members page and accept-invite page
+
+- `/members` (member table, role select, remove, invitations panel with copy link, invite form with seat meter and upgrade prompt, leave, owner-only delete with typed name) and `/accept-invite/[id]`. Every control is gated by `can()`; invitations are not requested without `invitation:read`, and the server already hides owner-role invitation IDs from non-owners. Sign-in and sign-up take `next` (invitation paths only) and `email`. The copied link carries `?email=` as a prefill hint only. Not done: screenshots and an e2e spec (T38 owns org-rbac).

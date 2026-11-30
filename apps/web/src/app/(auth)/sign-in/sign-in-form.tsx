@@ -6,7 +6,7 @@ import { FormFailure } from "@/components/shell/auth-card";
 import { Button, Input } from "@/components/ui";
 import { authClient, describeAuthFailure, type AuthFailureView } from "@/lib/auth-client";
 
-export function SignInForm() {
+export function SignInForm({ next = null, email = "" }: { next?: string | null; email?: string }) {
   const router = useRouter();
   const [failure, setFailure] = useState<AuthFailureView | null>(null);
   const [pending, setPending] = useState(false);
@@ -26,7 +26,7 @@ export function SignInForm() {
         return;
       }
       // The app layout sends a user without an organization on to /onboarding.
-      router.push("/boards");
+      router.push(next ?? "/boards");
       router.refresh();
     } catch {
       setFailure(describeAuthFailure(undefined, "sign-in"));
@@ -38,7 +38,7 @@ export function SignInForm() {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate={false}>
       {failure && <FormFailure view={failure} />}
-      <Input label="Email" name="email" type="email" autoComplete="email" required />
+      <Input label="Email" name="email" type="email" autoComplete="email" defaultValue={email} required />
       <Input
         label="Password"
         name="password"
