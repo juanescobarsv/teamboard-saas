@@ -7,6 +7,4 @@ export const PENDING_CELLS: readonly string[] = [
   "organization.update", // no endpoint planned: only Better Auth's role table uses it
   "member.create", // no endpoint: members join through invitations (invitation.create)
   "task.delete", // no endpoint planned in T20 (no delete in the acceptance)
-  "billing.read", // T29
-  "billing.manage", // T29
 ];

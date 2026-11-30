@@ -41,7 +41,7 @@ const PayloadRefs = z.object({
 
 type EventRefs = { objectId: string; subscriptionId: string | null };
 
-function referencesOf(payload: unknown): EventRefs | null {
+export function referencesOf(payload: unknown): EventRefs | null {
   const parsed = PayloadRefs.safeParse(payload);
   if (!parsed.success) return null;
   const o = parsed.data.data.object;

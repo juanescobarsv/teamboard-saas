@@ -2,6 +2,7 @@ import { Unavailable } from "@teamboard/shared/errors";
 import { getDb } from "@/db/client";
 import { getEnv } from "@/lib/env";
 import { createFakeProvider, FakeBillingProvider } from "./fake";
+import { createStripeProvider } from "./stripe";
 import type { BillingProvider } from "./provider";
 
 export type { BillingProvider } from "./provider";
@@ -17,8 +18,13 @@ export function getBillingProvider(): BillingProvider {
   if (cached) return cached;
   const env = getEnv();
   if (env.BILLING_PROVIDER === "stripe") {
-    // The Stripe provider arrives with T31; until then the slot answers `unavailable`.
-    throw new Unavailable("the stripe billing provider is not available yet");
+    // `parseEnv` already demands all three Stripe variables for this provider.
+    cached = createStripeProvider({
+      STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY!,
+      STRIPE_WEBHOOK_SECRET: env.STRIPE_WEBHOOK_SECRET!,
+      STRIPE_PRICE_PRO: env.STRIPE_PRICE_PRO!,
+    });
+    return cached;
   }
   cached = createFakeProvider({
     db: getDb(),

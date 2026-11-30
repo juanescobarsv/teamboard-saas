@@ -1,0 +1,31 @@
+{
+  "id": "evt_fixture_0001",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1790000000,
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {
+    "id": null,
+    "idempotency_key": null
+  },
+  "type": "checkout.session.completed",
+  "data": {
+    "object": {
+      "id": "cs_test_fixture_0001",
+      "object": "checkout.session",
+      "customer": "cus_fixture_0001",
+      "subscription": "sub_fixture_0001",
+      "mode": "subscription",
+      "status": "complete",
+      "payment_status": "paid",
+      "client_reference_id": "org_fixture_0001",
+      "livemode": false,
+      "metadata": {
+        "organizationId": "org_fixture_0001"
+      },
+      "success_url": "https://example.com/billing",
+      "cancel_url": "https://example.com/billing"
+    }
+  }
+}

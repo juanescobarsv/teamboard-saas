@@ -14,6 +14,9 @@ export type HandledStripeEvent =
 
 export const newId = (prefix: string): string => `${prefix}_fake_${randomBytes(9).toString("hex")}`;
 
+/** Value-level partial of an SDK type: `satisfies` on it fails when a value has the wrong type. */
+type DeepPartial<T> = T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
+
 const seconds = (ms: number) => Math.floor(ms / 1000);
 
 export function subscriptionObject(sub: FakeSubscription): Stripe.Subscription {
@@ -33,7 +36,7 @@ export function subscriptionObject(sub: FakeSubscription): Stripe.Subscription {
       url: "/v1/subscription_items",
       data: [{ id: `si_${sub.id}`, object: "subscription_item", current_period_end: periodEnd }],
     },
-  } satisfies Partial<Record<keyof Stripe.Subscription, unknown>>;
+  } satisfies DeepPartial<Stripe.Subscription>;
   return object as unknown as Stripe.Subscription;
 }
 
@@ -51,7 +54,7 @@ export function sessionObject(s: FakeSession): Stripe.Checkout.Session {
     client_reference_id: s.organizationId,
     livemode: false,
     metadata: { organizationId: s.organizationId },
-  } satisfies Partial<Record<keyof Stripe.Checkout.Session, unknown>>;
+  } satisfies DeepPartial<Stripe.Checkout.Session>;
   return object as unknown as Stripe.Checkout.Session;
 }
 
@@ -66,7 +69,7 @@ export function invoiceObject(sub: FakeSubscription, paid: boolean): Stripe.Invo
     // The 2025+ API nests the subscription under parent.subscription_details; keep both shapes.
     subscription: sub.id,
     parent: { type: "subscription_details", subscription_details: { subscription: sub.id } },
-  } satisfies Partial<Record<keyof Stripe.Invoice | "subscription" | "paid", unknown>>;
+  } satisfies DeepPartial<Stripe.Invoice> & { subscription: string; paid: boolean };
   return object as unknown as Stripe.Invoice;
 }
 
@@ -81,7 +84,7 @@ export function buildEvent<T extends HandledEventType>(
   object: ObjectOf<T>,
   at: number,
 ): Extract<HandledStripeEvent, { type: T }> {
-  return {
+  const event = {
     id: newId("evt"),
     object: "event",
     api_version: "fake",
@@ -91,5 +94,6 @@ export function buildEvent<T extends HandledEventType>(
     request: { id: null, idempotency_key: null },
     type,
     data: { object },
-  } as unknown as Extract<HandledStripeEvent, { type: T }>;
+  } satisfies DeepPartial<Omit<Stripe.Event, "data">> & { data: { object: ObjectOf<T> } };
+  return event as unknown as Extract<HandledStripeEvent, { type: T }>;
 }

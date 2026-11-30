@@ -24,11 +24,18 @@ export function createDb(url: string, opts: { max?: number; connectionTimeoutMil
   return { db: drizzle(pool, { schema }), pool };
 }
 
+/**
+ * How long a request waits for a pooled connection before failing (`unavailable`). Without a bound a
+ * handler that holds a transaction while another connection is needed (a provider call) can starve
+ * the whole pool and hang every request.
+ */
+export const RUNTIME_POOL_WAIT_MS = 5_000;
+
 let handle: DbHandle | undefined;
 
 /** The runtime handle: node-postgres as the non-owner app role (`DATABASE_URL_APP`), built lazily. */
 export function getDbHandle(): DbHandle {
-  handle ??= createDb(getAppDatabaseUrl());
+  handle ??= createDb(getAppDatabaseUrl(), { connectionTimeoutMillis: RUNTIME_POOL_WAIT_MS });
   return handle;
 }
 

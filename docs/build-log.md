@@ -76,6 +76,13 @@
 - T24: `ai.draftTask` (NL task draft; `ai:use` declared, `task:create` checked in the handler; quota charged inside a savepoint so a yield-nothing call is refunded). T25: `ai.summary` NDJSON weekly summary (counts from SQL, validated items only, no-activity short circuit, replay miss is 404 with refund).
 - Security review fix: `ai.summary` also checks `ai:use` before loading input (viewers hold `board:read` but not `ai:use`); DB test pins viewer 403 with `usage_counters` and `ai_calls` untouched. The daily guard is not refunded by the savepoint (own connection); comment corrected.
 
+### M14 (T29 + T31): billing endpoints, page, fake checkout, Stripe provider, contract tests
+
+- T29: `billing.overview|startCheckout|completeFakeCheckout|cancel|resume|listEvents|redeliver|retryJobs` (reads `billing:read`, mutations `billing:manage`), `/billing` page (plan, usage meters, events table with Redeliver and Retry) and the fake checkout page that polls the overview until Pro. Customer mapping is written before the session; a foreign session is 404. Cancel and resume go through the provider and its webhook; audit rows for checkout, cancel and resume. Seats are counted on the handler's own transaction (no nested transactions, tested with 6 concurrent overview calls).
+- T31: `StripeBillingProvider` (official SDK, idempotency keys on create, organization ID in metadata, one-live-subscription guard, error mapping). `parseEnv` requires all three Stripe variables and refuses live keys. Contract suite 6 of 6 against transcribed fixtures (`fixtures/stripe/README.md`); the fake's builders use value-level `satisfies DeepPartial<Stripe.X>`, so a wrong value type fails `tsc`.
+- Not done: rate limits on billing endpoints, a bounded pool wait in `getDbHandle()`, a queue scoped to one organization for `retryJobs`.
+
+
 ### M18a (T34): command palette and shortcut help
 
 - `PaletteMount` (Cmd/Ctrl+K, `?`) lists bus commands via `useCommands(role)`; cmdk is loaded with `React.lazy` on first open (source test pins it). Static: theme, sign out. Dynamic: `PaletteData` (server, Suspense) feeds boards (`boards.list`) and other orgs (`org.listMine` + `org.setActive`) into the bus. No new endpoints or dependencies.

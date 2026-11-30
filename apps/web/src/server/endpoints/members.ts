@@ -37,6 +37,10 @@ export const INVITATION_TTL_HOURS = 48;
 /** Invite rate-limit window; the per-window cap is `INVITE_RATE_LIMIT_MAX` (see `lib/env.ts`). */
 export const INVITE_RATE_WINDOW_SECONDS = 600;
 
+/** Seats in use (members plus unexpired pending invitations), counted on the caller's transaction. */
+export const seatsInUse = (tx: Tx, organizationId: string): Promise<number> =>
+  countSeats(tx, organizationId);
+
 const Empty = z.object({});
 const RoleSchema = z.enum(ROLES);
 const Id = z.string().min(1).max(200);

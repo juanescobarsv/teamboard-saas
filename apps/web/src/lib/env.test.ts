@@ -4,6 +4,8 @@ import { parseEnv } from "./env";
 // Built at runtime: secret-shaped literals must not be committed.
 const secret = (tag: string) => ["x", tag, "0123456789abcdef"].join("-");
 
+const stripeKey = (mode: string, prefix = "sk") => [prefix, mode, "0123456789abcdef"].join("_");
+
 const base = {
   DATABASE_URL_APP: "postgres://teamboard_app@localhost:5432/teamboard",
   BETTER_AUTH_SECRET: secret("auth"),
@@ -52,10 +54,34 @@ describe("env", () => {
       parseEnv({
         ...base,
         BILLING_PROVIDER: "stripe",
-        STRIPE_SECRET_KEY: secret("sk"),
+        STRIPE_SECRET_KEY: stripeKey("test"),
         STRIPE_WEBHOOK_SECRET: secret("wh"),
       }),
+    ).toThrow(/STRIPE_PRICE_PRO/);
+    expect(() =>
+      parseEnv({
+        ...base,
+        BILLING_PROVIDER: "stripe",
+        STRIPE_SECRET_KEY: stripeKey("test"),
+        STRIPE_WEBHOOK_SECRET: secret("wh"),
+        STRIPE_PRICE_PRO: "price_test_pro",
+      }),
     ).not.toThrow();
+  });
+
+  it("stripe mode refuses live keys and accepts test keys", () => {
+    const stripe = {
+      ...base,
+      BILLING_PROVIDER: "stripe",
+      STRIPE_WEBHOOK_SECRET: secret("wh"),
+      STRIPE_PRICE_PRO: "price_test_pro",
+    };
+    for (const key of [stripeKey("live"), stripeKey("live", "rk"), "not-a-stripe-key"]) {
+      expect(() => parseEnv({ ...stripe, STRIPE_SECRET_KEY: key })).toThrow(/test-mode key/);
+    }
+    for (const key of [stripeKey("test"), stripeKey("test", "rk")]) {
+      expect(() => parseEnv({ ...stripe, STRIPE_SECRET_KEY: key })).not.toThrow();
+    }
   });
 
   it("rejects a missing app database URL and a short auth secret", () => {

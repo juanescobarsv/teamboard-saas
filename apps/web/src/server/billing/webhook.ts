@@ -32,7 +32,7 @@ const CustomerRef = z.object({
   }),
 });
 
-const customerIdOf = (payload: unknown): string | null => {
+export const customerIdOf = (payload: unknown): string | null => {
   const parsed = CustomerRef.safeParse(payload);
   if (!parsed.success) return null;
   const c = parsed.data.data.object.customer;

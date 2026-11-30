@@ -38,6 +38,16 @@ const schema = z
     } else {
       need("STRIPE_SECRET_KEY", env.STRIPE_SECRET_KEY !== undefined);
       need("STRIPE_WEBHOOK_SECRET", env.STRIPE_WEBHOOK_SECRET !== undefined);
+      need("STRIPE_PRICE_PRO", env.STRIPE_PRICE_PRO !== undefined);
+      // Test mode only (CLAUDE.md, ADR-016): a live key must never reach the provider.
+      const key = env.STRIPE_SECRET_KEY;
+      if (key !== undefined && !/^(sk|rk)_test_/.test(key)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["STRIPE_SECRET_KEY"],
+          message: "STRIPE_SECRET_KEY must be a test-mode key (sk_test_ or rk_test_); live keys are refused",
+        });
+      }
     }
   });
 
