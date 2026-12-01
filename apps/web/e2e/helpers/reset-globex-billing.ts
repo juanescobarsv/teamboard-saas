@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { GLOBEX_AI_USED, monthStart } from "../../src/db/seed/billing";
+import { GLOBEX_AI_USED } from "../../src/db/seed/billing";
 import { SEED_BOARDS, SEED_ORGS } from "../../src/lib/seed-manifest";
 import { E2E_REFERENCE_DATE, e2eDatabaseUrls } from "../env";
 
@@ -9,7 +9,8 @@ const REFERENCE = new Date(`${E2E_REFERENCE_DATE}T12:00:00Z`);
 
 /**
  * Puts the seeded Globex organization back into its seeded billing state: Free plan, its seeded
- * boards only, the seeded AI usage, and no webhook events or fake-provider objects from a
+ * boards only, the seeded AI usage (in the current UTC month: the app reads the usage period from the
+ * database clock, not from the pinned seed date), and no webhook events or fake-provider objects from a
  * previous upgrade. The billing flow starts from that state and ends on Pro with a third board,
  * so without this it could run only once per database (`--repeat-each` on one database failed
  * on the second repeat). Uses the owner role of the dedicated e2e database; audit rows are left
@@ -54,8 +55,8 @@ export async function resetGlobexBilling(): Promise<void> {
     await client.query("delete from usage_counters where organization_id = $1", [ORG]);
     await client.query(
       `insert into usage_counters (organization_id, metric, period_start, count)
-       values ($1, 'ai_actions', $2, $3)`,
-      [ORG, monthStart(REFERENCE), GLOBEX_AI_USED],
+       values ($1, 'ai_actions', date_trunc('month', now() at time zone 'utc')::date, $2)`,
+      [ORG, GLOBEX_AI_USED],
     );
     await client.query("commit");
   } catch (err) {

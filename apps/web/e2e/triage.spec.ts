@@ -24,7 +24,7 @@ test("triage: suggestions need approval, approve applies one, evidence is disclo
   await approve.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText(/Applied and recorded in the audit log/).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: label })).toBeDisabled();
+  await expect(page.getByRole("button", { name: label, exact: true })).toBeDisabled();
 
   // The change is in the audit log with its source.
   await page.goto("/audit");
