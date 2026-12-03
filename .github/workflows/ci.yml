@@ -23,9 +23,9 @@ jobs:
       DATABASE_URL: postgres://teamboard:teamboard@localhost:5432/teamboard
       DATABASE_URL_TEST: postgres://teamboard:teamboard@localhost:5432/teamboard
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version: lts/*, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Migrate and set up roles (CI database)
@@ -41,9 +41,9 @@ jobs:
     # No live model in CI: the gate reads committed results, and the scorers replay recordings.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version: lts/*, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @teamboard/shared build
@@ -68,9 +68,9 @@ jobs:
       # Playwright global setup recreates a dedicated database on this server and seeds it.
       DATABASE_URL_TEST: postgres://teamboard:teamboard@localhost:5432/teamboard
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version: lts/*, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @teamboard/shared build
@@ -79,7 +79,7 @@ jobs:
       - run: pnpm test:e2e
       - name: Upload traces and report on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-traces
           path: |
@@ -104,9 +104,9 @@ jobs:
     env:
       DATABASE_URL_TEST: postgres://teamboard:teamboard@localhost:5432/teamboard
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version: lts/*, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @teamboard/shared build

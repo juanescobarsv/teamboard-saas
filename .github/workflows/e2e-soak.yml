@@ -29,9 +29,9 @@ jobs:
       # Playwright global setup recreates a dedicated database on this server and seeds it once.
       DATABASE_URL_TEST: postgres://teamboard:teamboard@localhost:5432/teamboard
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with: { node-version: lts/*, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @teamboard/shared build
@@ -48,7 +48,7 @@ jobs:
           --repeat-each "$REPEAT" --retries 0 --workers 1 --reporter=list,github
       - name: Upload traces and report on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-soak-traces
           path: |
