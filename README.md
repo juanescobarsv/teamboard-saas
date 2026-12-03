@@ -2,7 +2,7 @@
 
 ![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF) ![version](https://img.shields.io/badge/version-v1.1.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![data](https://img.shields.io/badge/data-synthetic-lightgrey)
 
-> **Private project.** This repository is private and stays private. The live demo, https://teamboard-saas-psi.vercel.app, sits behind Vercel Deployment Protection (Vercel login required), so it is not publicly reachable. The GIF, screenshots and walkthrough below show it. **All data is synthetic, billing is a local fake that signs Stripe-shaped webhooks, and the deployed AI replays recordings.** Nothing is real.
+> Live demo: https://teamboard-saas-psi.vercel.app. The GIF, screenshots and walkthrough below show it. **All data is synthetic, billing is a local fake that signs Stripe-shaped webhooks, and the deployed AI replays recordings.** Nothing is real.
 
 ![Demo, 10 seconds: the Acme owner signs in with one click, opens the replayed weekly summary of the Q4 Launch board, creates a task with the c shortcut, drafts a second task from one sentence with the AI command, and ends on the audit log.](docs/demo.gif)
 
@@ -56,7 +56,7 @@ flowchart LR
     ui["Pages and client islands"]
     sync["SyncEngine: confirmed state plus pending moves"]
   end
-  subgraph web["apps/web: Next.js 16 on Vercel (Deployment Protection ON)"]
+  subgraph web["apps/web: Next.js 16 on Vercel"]
     api["Server actions and route handlers: auth, permission matrix, plan limits, audit"]
     repo["Tenant-scoped repository (OrgContext from the session)"]
     rt["RealtimeTransport (SSE, pg-tail)"]
@@ -110,7 +110,7 @@ Total: 36 endpoints, 0 leaks in either layer. The permission suite runs the same
 - **AI:** `LlmProvider` with `replay` (deployed), `claude-cli` (local and evals), `fake` (tests).
 - **Billing:** `BillingProvider` with `fake` (default) and `stripe` (test mode, local).
 - **Quality:** Vitest, Playwright, axe, Lighthouse, custom eval runner.
-- **Infra:** pnpm workspaces, Turborepo, GitHub Actions, Vercel with Deployment Protection.
+- **Infra:** pnpm workspaces, Turborepo, GitHub Actions, Vercel.
 - **A read-only MCP server whose organization is bound outside the model, not tools that take an org argument.** The model cannot name a tenant; every tool runs through the scoped repository and RLS, and injection tests show foreign ids never appear ([ADR-042 to ADR-044](docs/decisions.md)).
 - **Agent evals run live, CI re-scores the committed answers.** Wilson and clustered-bootstrap intervals, dev and held-out splits, a daily budget guard ([ADR-048](docs/decisions.md)).
 
@@ -146,7 +146,7 @@ TeamBoard was built with the portfolio factory: an orchestrator (Opus) delegatin
 - Review loops are recorded per PR in the build log: M01, M02, M03 and M04a each took one review loop, and M05a merged on first pass. Reviews found real defects: lint-boundary bypasses, an `ai.summary` permission gap for viewers, a future-dated webhook signature that was accepted.
 - v2 (MCP agents, Stripe Test Mode, agent evals) shipped as PRs #40 to #43, each by a separate implementer or eval-engineer subagent in its own worktree; reviews caught PR #42 nits (a tool missing from the bottleneck allowlist, operator settings leaking into the CLI run, token TTL) fixed in #43. A previous headless run ended before the release; this one resumed from the branch ledger.
 - Planning hit the 5-hour usage limit in six attempts before the seventh committed the plan; that is in the log too.
-- The human set scope and constraints (private repo, Deployment Protection on, synthetic data, no external publishing, subscription-only AI) and approved decisions; agents wrote and reviewed the code.
+- The human set scope and constraints (synthetic data, subscription-only AI) and approved decisions; agents wrote and reviewed the code.
 
 Details, including what did not go well: [docs/build-log.md](docs/build-log.md) and [docs/case-study.md](docs/case-study.md).
 
@@ -188,7 +188,7 @@ If port 5432 is taken, set `PG_PORT` for Docker and use the same port in the two
 
 - GitHub: https://github.com/juanescobarSV
 - LinkedIn: https://www.linkedin.com/in/juanescobarsv/
-- Other portfolio projects (private repositories, access on request):
+- Other portfolio projects:
   - [pr-review-copilot](https://github.com/juanescobarSV/pr-review-copilot): a pull request reviewer on the Claude Agent SDK and a Model Context Protocol (MCP) server, with a measured eval suite.
   - [churn-radar](https://github.com/juanescobarSV/churn-radar): churn risk scoring and plain-language questions over synthetic support tickets, with hybrid retrieval, reranking and cited answers.
   - [teamboard-saas](https://github.com/juanescobarSV/teamboard-saas): this project, a multi-tenant kanban SaaS with row-level security, realtime sync, idempotent billing webhooks and validated AI drafts.
