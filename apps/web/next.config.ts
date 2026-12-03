@@ -6,7 +6,8 @@ loadRootEnv();
 
 const nextConfig: NextConfig = {
   async headers() {
-    // The repo and deployments are private; never let a crawler index any response.
+    // Private deployments are never indexed. The public demo deployment is indexable.
+    if (process.env.DEMO_MODE === "true") return [];
     return [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];
   },
   turbopack: {
