@@ -182,6 +182,10 @@ If port 5432 is taken, set `PG_PORT` for Docker and use the same port in the two
 - Not done: rate limits on billing endpoints, a bounded pool wait in `getDbHandle()`, a queue scoped to one organization for `retryJobs`; the soak workflow has not been run in GitHub Actions.
 - Latency figures are laptop numbers; deployed latency was measured by hand once, from outside the browser.
 
+## Pull request history
+
+The written trail of every merged pull request is in [docs/pr-history.md](docs/pr-history.md).
+
 ## Author
 
 **Juan Escobar**
