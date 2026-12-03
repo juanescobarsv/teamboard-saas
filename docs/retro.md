@@ -4,7 +4,7 @@
 - Tenant isolation as top invariant: inventory test + isolation suite + RLS caught a missing org filter (`ai.usage`) in review before merge.
 - Reviewer lenses found real defects: three tests that could not fail (vacuous `every()` on an empty list, absence-only e2e check, RLS-masked regression test), and a mocked quota check that proved nothing.
 - Hardening gates (axe, Lighthouse, coverage floors, soak with `--repeat-each 20`) found real issues: danger-button contrast, non-repeatable specs.
-- Shipped behind Vercel Deployment Protection; repo stayed private. Deployed realtime p95 402 ms (15 moves), local 478 ms over 200.
+- Shipped behind Vercel Deployment Protection with a private repo; both are now public. Deployed realtime p95 402 ms (15 moves), local 478 ms over 200.
 
 ## What went wrong
 - Every parallel PR appended to `docs/build-log.md` and `docs/decisions.md`: a merge conflict on nearly every rebase, plus an ADR number clash (037).

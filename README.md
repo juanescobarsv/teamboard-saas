@@ -2,7 +2,7 @@
 
 ![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF) ![version](https://img.shields.io/badge/version-v1.1.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![data](https://img.shields.io/badge/data-synthetic-lightgrey)
 
-> Live demo: https://teamboard-saas-psi.vercel.app. The GIF, screenshots and walkthrough below show it. **All data is synthetic, billing is a local fake that signs Stripe-shaped webhooks, and the deployed AI replays recordings.** Nothing is real.
+> Public repository. Live demo: https://teamboard-saas-psi.vercel.app (public). The GIF, screenshots and walkthrough below show it. **All data is synthetic, billing is a local fake that signs Stripe-shaped webhooks, and the deployed AI replays recordings.** Nothing is real.
 
 ![Demo, 10 seconds: the Acme owner signs in with one click, opens the replayed weekly summary of the Q4 Launch board, creates a task with the c shortcut, drafts a second task from one sentence with the AI command, and ends on the audit log.](docs/demo.gif)
 
@@ -192,7 +192,13 @@ The written trail of every merged pull request is in [docs/pr-history.md](docs/p
 
 - GitHub: https://github.com/juanescobarSV
 - LinkedIn: https://www.linkedin.com/in/juanescobarsv/
-- Other portfolio projects:
-  - [pr-review-copilot](https://github.com/juanescobarSV/pr-review-copilot): a pull request reviewer on the Claude Agent SDK and a Model Context Protocol (MCP) server, with a measured eval suite.
-  - [churn-radar](https://github.com/juanescobarSV/churn-radar): churn risk scoring and plain-language questions over synthetic support tickets, with hybrid retrieval, reranking and cited answers.
-  - [teamboard-saas](https://github.com/juanescobarSV/teamboard-saas): this project, a multi-tenant kanban SaaS with row-level security, realtime sync, idempotent billing webhooks and validated AI drafts.
+- Other projects (all public):
+  - https://github.com/juanescobarsv/agent-orchestrator
+  - [pr-review-copilot](https://github.com/juanescobarsv/pr-review-copilot): a pull request reviewer on the Claude Agent SDK and a Model Context Protocol (MCP) server, with a measured eval suite.
+  - [churn-radar](https://github.com/juanescobarsv/churn-radar): churn risk scoring and plain-language questions over synthetic support tickets, with hybrid retrieval, reranking and cited answers.
+  - https://github.com/juanescobarsv/field-copilot-mobile
+  - https://github.com/juanescobarsv/mcp-gateway
+  - https://github.com/juanescobarsv/storefront-fake-checkout
+  - https://github.com/juanescobarsv/validated-todo-list
+  - https://github.com/juanescobarsv/rick-and-morty-registry
+  - https://github.com/juanescobarsv/kanban-graphql-board

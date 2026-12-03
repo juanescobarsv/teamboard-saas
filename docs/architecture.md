@@ -9,7 +9,7 @@ Stage B plan output, 2026-11-29. Source of truth for scope is `docs/prd.md`; dec
 3. **The log is the truth.** A board mutation, its `board_events` row and its `audit_events` row commit in one transaction. The realtime transport only says "look again".
 4. **Webhooks are at-least-once, unordered and untrusted until verified.** Verify the raw body, dedupe by event ID, acknowledge, then process by re-fetching provider state.
 5. **No AI-only write path.** The model returns a draft or a summary; validated output is shown, and a confirmed draft goes through the same action as manual creation.
-6. **Private.** Nothing is reachable without Vercel Authentication; no bypass, no public endpoint, no external posting. All data is synthetic and labelled.
+6. **Synthetic and public.** The repository and the demo are public; the demo holds synthetic data only, labelled as such, with no external posting.
 
 ## 2. Components
 
@@ -21,7 +21,7 @@ flowchart TB
     stream["EventSource, JSON polling fallback"]
   end
 
-  subgraph web["apps/web: Next.js 16 on Vercel, Node runtime, behind Deployment Protection"]
+  subgraph web["apps/web: Next.js 16 on Vercel, Node runtime, public demo"]
     app["src/app: pages, _actions/*.ts, route.ts (thin exports only)"]
     endpoints["server/endpoints/*: defineAction, defineQuery, defineRoute"]
     kit["server/kit: pipeline, registry, audit, limits, rate limit"]
@@ -456,7 +456,7 @@ One `.env` at the repo root, loaded by `src/lib/root-env.ts`; validated lazily b
 | `CLAUDE_CLI_PATH`                                                  | runtime            | default `claude`; tests point it at a stub                                        |
 | `DAILY_LLM_CALL_LIMIT`, `EVAL_DAILY_LLM_CALL_LIMIT`                | runtime, evals     | defaults 200 and 600                                                              |
 | `REALTIME_TRANSPORT`, `REALTIME_POLL_MS`, `REALTIME_STREAM_MAX_MS` | runtime            | defaults `pg-tail`, 500, 25000                                                    |
-| `DEMO_MODE`                                                        | runtime            | `true` only on protected deployments and in e2e                                   |
+| `DEMO_MODE`                                                        | runtime            | `true` on the public synthetic-data demo and in e2e                                   |
 | `SEED_REFERENCE_DATE`, `SEED_ALLOW_REMOTE`                         | seed               | pinned in tests and e2e; remote seeding is opt-in                                 |
 | `E2E_PORT`                                                         | Playwright         | default 3100                                                                      |
 | `ANTHROPIC_API_KEY_DEMO`, `OTEL_EXPORTER_OTLP_ENDPOINT`            | unused             | only if the A12 cuts are restored                                                 |
@@ -487,7 +487,7 @@ Wall-clock numbers (realtime p95, webhook acknowledge p95, replay p95, optimisti
 
 ## 10. Deployment notes
 
-- Vercel project `teamboard-saas`, root `apps/web`, Deployment Protection on all deployments, no custom domain. `scripts/verify-private.sh` (in the factory repo) runs after every deploy.
+- Vercel project `teamboard-saas`, root `apps/web`, public demo (Deployment Protection off), no custom domain.
 - Neon: the owner URL is used only for `db:migrate`, `db:setup-roles` and the deliberate production seed. `teamboard_app` must be created by the migration, not in the console. Keep the Vercel function region next to the Neon region.
 - New Vercel variables at Ship: `DATABASE_URL_APP`, `BILLING_FAKE_WEBHOOK_SECRET`, `DEMO_MODE=true`; `BETTER_AUTH_URL` is optional.
 - The events route sets `maxDuration = 60`; streams end at 25 s. Recordings are imported statically, so no file tracing configuration is needed.

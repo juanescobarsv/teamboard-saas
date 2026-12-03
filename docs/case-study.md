@@ -1,6 +1,6 @@
 # TeamBoard case study
 
-TeamBoard is a private portfolio project: a multi-tenant team board built to make multi-tenancy, permissions, realtime sync, billing webhooks and AI features testable. All data is synthetic, billing is a local fake, and the deployed AI replays recordings. Numbers below come from `docs/build-log.md` and `docs/evals.md`; nothing here is a production or customer figure.
+TeamBoard is a public portfolio project (live demo: https://teamboard-saas-psi.vercel.app): a multi-tenant team board built to make multi-tenancy, permissions, realtime sync, billing webhooks and AI features testable. All data is synthetic, billing is a local fake, and the deployed AI replays recordings. Numbers below come from `docs/build-log.md` and `docs/evals.md`; nothing here is a production or customer figure.
 
 ## Problem
 
@@ -50,4 +50,4 @@ An orchestrator (Opus) delegated to role subagents from the portfolio factory; 4
 - The deployed demo cannot show live model quality (replay), and billing never touched real Stripe on the deploy.
 - Latency numbers are laptop numbers except the 15-move deployed measurement, which was taken from outside the browser through the Vercel CLI.
 - Not done: rate limits on billing endpoints, a bounded pool wait in `getDbHandle()`, an organization-scoped queue for `retryJobs`; the soak workflow has not yet run in GitHub Actions.
-- The live demo is behind Vercel Deployment Protection and the repository is private; reviewers need access granted by the author.
+- The repository and the live demo are public; the demo holds synthetic data only and the deployed AI replays recordings.
