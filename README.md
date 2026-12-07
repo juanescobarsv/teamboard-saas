@@ -2,6 +2,8 @@
 
 ![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF) ![version](https://img.shields.io/badge/version-v1.1.0-blue) ![license](https://img.shields.io/badge/license-MIT-green) ![data](https://img.shields.io/badge/data-synthetic-lightgrey)
 
+> **Portfolio:** this is one of ten projects. Case studies, architecture diagrams and proof for all of them: https://juanescobar.vercel.app
+
 > Public repository. Live demo: https://teamboard-saas-psi.vercel.app (public). The GIF, screenshots and walkthrough below show it. **All data is synthetic, billing is a local fake that signs Stripe-shaped webhooks, and the deployed AI replays recordings.** Nothing is real.
 
 ![Demo, 10 seconds: the Acme owner signs in with one click, opens the replayed weekly summary of the Q4 Launch board, creates a task with the c shortcut, drafts a second task from one sentence with the AI command, and ends on the audit log.](docs/demo.gif)
@@ -190,6 +192,7 @@ The written trail of every merged pull request is in [docs/pr-history.md](docs/p
 
 **Juan Escobar**
 
+- Portfolio: https://juanescobar.vercel.app
 - GitHub: https://github.com/juanescobarSV
 - LinkedIn: https://www.linkedin.com/in/juanescobarsv/
 - Other projects (all public):
