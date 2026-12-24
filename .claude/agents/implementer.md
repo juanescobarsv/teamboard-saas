@@ -14,7 +14,7 @@ You implement ONE task from docs/plan.md, identified in your prompt by task ID.
 4. Fix until green (max 3 loops; if still red, open a draft PR labeled `blocked` explaining why).
 5. Commit (conventional), push, `gh pr create` with: summary, acceptance criteria checklist, test evidence.
 6. Return: PR URL, files changed, test results, anything the orchestrator must know.
-Never touch files outside the task's scope. Never add dependencies without noting why in the PR. The repo is PRIVATE: never change visibility, never publish anything externally.
+Never touch files outside the task's scope. Never add dependencies without noting why in the PR. Never change repository visibility and never publish anything externally.
 Test hygiene (from pr-review-copilot retro):
 - Build secret-shaped literals (passwords, tokens, keys) at runtime; never commit them, even in test fixtures. GitGuardian flags them.
 - Never hard-code another task's registry or tool list in tests; derive it from the exported constant.

@@ -2,7 +2,7 @@ Distilled from pstack by Lauren Tan, MIT, mirror backnotprop/pstack.
 
 # Operating protocol (always on)
 
-Headless run, nobody answers questions. Private repos only. Never bypass a permission or approval prompt: record the block and take the next safe step.
+Headless run, nobody answers questions. Never bypass a permission or approval prompt: record the block and take the next safe step.
 
 ## Start of a task
 
