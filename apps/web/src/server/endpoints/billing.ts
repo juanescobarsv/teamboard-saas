@@ -43,6 +43,22 @@ async function aiActionsUsed(tx: OrgTx, organizationId: string): Promise<number>
   return row?.n ?? 0;
 }
 
+/**
+ * The fake provider has no clock, so it never sends the monthly renewal webhook. An active fake
+ * subscription whose period has passed is shown with the period it would have renewed into.
+ */
+export function renewedPeriodEnd(end: Date, now: Date): Date {
+  for (let months = 0; ; months += 1) {
+    // Day 0 of the following month is the last day of the target one: Jan 31 renews on Feb 28.
+    const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + months + 1, 0)).getUTCDate();
+    const next = new Date(end);
+    next.setUTCDate(1);
+    next.setUTCMonth(end.getUTCMonth() + months);
+    next.setUTCDate(Math.min(end.getUTCDate(), last));
+    if (next > now) return next;
+  }
+}
+
 export const overview = defineQuery({
   id: "billing.overview",
   access: { kind: "org", permission: ["billing", "read"] },
@@ -56,11 +72,14 @@ export const overview = defineQuery({
       seatsInUse(tx, ctx.organizationId),
     ]);
     const limits = PLAN_LIMITS[PlanSchema.parse(plan)];
+    const renews = row?.provider === "fake" && row.status === "active" && !row.cancelAtPeriodEnd;
+    const storedEnd = row?.currentPeriodEnd ?? null;
+    const periodEnd = storedEnd && renews ? renewedPeriodEnd(storedEnd, new Date()) : storedEnd;
     return {
       plan,
       status: row?.status ?? "none",
       cancelAtPeriodEnd: row?.cancelAtPeriodEnd ?? false,
-      currentPeriodEnd: row?.currentPeriodEnd?.toISOString() ?? null,
+      currentPeriodEnd: periodEnd?.toISOString() ?? null,
       hasSubscription: !!row?.subscriptionId,
       provider: getBillingProvider().name,
       usage: {

@@ -42,6 +42,19 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe("MembersView by role", () => {
+  it("shows no membership or deletion control on a locked demo organization, for all 4 roles", () => {
+    for (const role of ROLES) {
+      render(<MembersView {...props({ role, demoLocked: true })} />);
+      expect(screen.getByTestId("demo-locked")).toBeInTheDocument();
+      expect(screen.getByText("Other Person")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Role of Other Person")).toBeNull();
+      for (const name of ["Remove Other Person", "Send invite", "Leave organization", "Delete organization"]) {
+        expect(screen.queryByRole("button", { name }), `${role} ${name}`).toBeNull();
+      }
+      cleanup();
+    }
+  });
+
   it("shows controls exactly where the matrix allows, for all 4 roles", () => {
     for (const role of ROLES) {
       render(<MembersView {...props({ role, currentUserId: "u-me" })} />);

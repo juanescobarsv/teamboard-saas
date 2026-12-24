@@ -45,6 +45,18 @@ function titleOf(type: string, payload: unknown): string | null {
   return typeof value === "string" ? value.slice(0, 200) : null;
 }
 
+/** When the board was created; `not_found` for a foreign or archived board. */
+export async function loadBoardCreatedAt(tx: OrgTx, organizationId: string, boardId: string): Promise<Date> {
+  const [board] = await tx
+    .select({ createdAt: boards.createdAt })
+    .from(boards)
+    .where(
+      and(eq(boards.organizationId, organizationId), eq(boards.id, boardId), isNull(boards.archivedAt)),
+    );
+  if (!board) throw new NotFound();
+  return board.createdAt;
+}
+
 /**
  * The last 7 days of one board, loaded through the tenant-scoped transaction: events (newest 300
  * at most), a task snapshot, and the three counts computed in SQL (the model never writes them).

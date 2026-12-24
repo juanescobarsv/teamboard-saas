@@ -27,6 +27,7 @@ import {
 import { getEnv } from "@/lib/env";
 import { getEmailProvider } from "@/server/email/provider";
 import { writeAudit } from "@/server/kit/audit";
+import { assertDemoOrgUnlocked } from "@/server/kit/demo-guard";
 import { defineAction, defineQuery } from "@/server/kit/endpoint";
 import { assertWithinLimit } from "@/server/kit/limits";
 import { rateLimit } from "@/server/kit/rate-limit";
@@ -118,6 +119,7 @@ export const invite = defineAction({
     role: RoleSchema.default("member"),
   }),
   handler: async (ctx, tx, input, meta) => {
+    assertDemoOrgUnlocked(ctx.organizationId);
     // Granting owner is checked against the role re-read under the organization lock.
     if (input.role === "owner") {
       const actorRole = await lockAndReadActor(tx, ctx);
@@ -176,6 +178,7 @@ export const revokeInvitation = defineAction({
   access: { kind: "org", permission: ["invitation", "cancel"] },
   input: z.object({ invitationId: Id }),
   handler: async (ctx, tx, input, meta) => {
+    assertDemoOrgUnlocked(ctx.organizationId);
     const inv = await findInvitation(tx, input.invitationId, {
       organizationId: ctx.organizationId,
       lock: true,
@@ -255,6 +258,7 @@ export const removeMember = defineAction({
   access: { kind: "org", permission: ["member", "delete"] },
   input: z.object({ userId: Id }),
   handler: async (ctx, tx, input, meta) => {
+    assertDemoOrgUnlocked(ctx.organizationId);
     const actorRole = await lockAndReadActor(tx, ctx);
     if (!can(actorRole, "member", "delete")) throw new Forbidden();
     if (input.userId === ctx.userId) throw new InvalidInput("use members.leave to leave");
@@ -284,6 +288,7 @@ export const leave = defineAction({
   access: { kind: "org", permission: ["organization", "read"] },
   input: Empty,
   handler: async (ctx, tx, _input, meta) => {
+    assertDemoOrgUnlocked(ctx.organizationId);
     const role = await lockAndReadActor(tx, ctx);
     if (role === "owner" && (await countOwners(tx, ctx.organizationId)) <= 1) {
       throw new Conflict("last owner");
@@ -307,6 +312,7 @@ export const changeRole = defineAction({
   access: { kind: "org", permission: ["member", "update"] },
   input: z.object({ userId: Id, role: RoleSchema }),
   handler: async (ctx, tx, input, meta) => {
+    assertDemoOrgUnlocked(ctx.organizationId);
     const actorRole = await lockAndReadActor(tx, ctx);
     if (!can(actorRole, "member", "update")) throw new Forbidden();
     const target = await findMember(tx, ctx.organizationId, input.userId);

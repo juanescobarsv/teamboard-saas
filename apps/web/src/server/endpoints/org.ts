@@ -12,6 +12,7 @@ import {
   setActiveOrganization,
 } from "@/server/auth/organizations";
 import { writeAudit } from "@/server/kit/audit";
+import { assertDemoOrgUnlocked } from "@/server/kit/demo-guard";
 import { defineAction, defineQuery } from "@/server/kit/endpoint";
 import { enterOrg, systemOrgContext } from "@/server/kit/system-context";
 
@@ -88,6 +89,7 @@ export const remove = defineAction({
   access: { kind: "org", permission: ["organization", "delete"] },
   input: Empty,
   handler: async (ctx, tx) => {
+    assertDemoOrgUnlocked(ctx.organizationId);
     await deleteOrganization(tx, ctx.organizationId);
     return { deleted: true as const };
   },

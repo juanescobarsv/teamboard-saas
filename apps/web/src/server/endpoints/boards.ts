@@ -3,6 +3,7 @@ import { keysBetween } from "@teamboard/shared/board";
 import { PLAN_LIMITS } from "@teamboard/shared/plan-limits";
 import { boardColumns, boards } from "@/db/schema/tenant";
 import { writeAudit } from "@/server/kit/audit";
+import { assertDemoBoardUnlocked } from "@/server/kit/demo-guard";
 import { defineAction, defineQuery } from "@/server/kit/endpoint";
 import { assertWithinLimit } from "@/server/kit/limits";
 import { publishBoardEvent } from "@/server/realtime";
@@ -77,6 +78,7 @@ export const rename = defineAction({
   access: { kind: "org", permission: ["board", "update"] },
   input: BoardId.extend({ name: Name }),
   handler: async (ctx, tx, input, meta) => {
+    assertDemoBoardUnlocked(ctx.organizationId, input.boardId);
     const board = await lockBoard(tx, ctx.organizationId, input.boardId);
     const from = board.name;
     await setBoardName(tx, ctx.organizationId, board.id, input.name);
@@ -108,6 +110,7 @@ export const archive = defineAction({
   access: { kind: "org", permission: ["board", "delete"] },
   input: BoardId,
   handler: async (ctx, tx, input, meta) => {
+    assertDemoBoardUnlocked(ctx.organizationId, input.boardId);
     const board = await lockBoard(tx, ctx.organizationId, input.boardId);
     await archiveBoardRow(tx, ctx.organizationId, board.id);
     await writeAudit(tx, {

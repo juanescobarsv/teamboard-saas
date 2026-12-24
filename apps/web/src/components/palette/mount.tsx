@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Role } from "@teamboard/shared/roles";
+import { Button, Icon, Kbd } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
 import { registerCommand, useCommands } from "@/lib/commands";
 import { useShortcut } from "@/lib/shortcuts";
@@ -12,7 +13,7 @@ import { ShortcutHelp } from "./shortcut-help";
 // cmdk lives behind a dynamic import: the chunk loads on first open, never with the board bundle.
 const PaletteView = lazy(() => import("./palette-view"));
 
-/** Cmd/Ctrl+K palette and `?` shortcut help. Lists the bus commands the role may run. */
+/** "Commands" button (rendered in the page header), Cmd/Ctrl+K palette and `?` shortcut help. Lists the bus commands the role may run. */
 export function PaletteMount({ role }: { role: Role }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -62,6 +63,13 @@ export function PaletteMount({ role }: { role: Role }) {
 
   return (
     <>
+      <Button variant="ghost" className="ml-auto" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Icon name="search" size={12} />
+        Commands
+        <span className="hidden md:inline">
+          <Kbd>Ctrl K</Kbd>
+        </span>
+      </Button>
       {open && (
         <Suspense fallback={null}>
           <PaletteView commands={commands} onClose={close} />

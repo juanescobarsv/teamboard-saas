@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { bottlenecksRun } from "@/app/_actions/ai-agent";
 import { Button, EmptyState, Meter, Panel, StatusBadge } from "@/components/ui";
@@ -32,6 +33,7 @@ export type BottlenecksViewProps = {
 };
 
 export function BottlenecksView({ boardId, boardName, usage, canGenerate, run = bottlenecksRun }: BottlenecksViewProps) {
+  const router = useRouter();
   const [state, setState] = useState<{ status: "idle" | "running" | "done" | "failed"; data?: BottlenecksRunResult; failure?: AiFailure }>({ status: "idle" });
 
   async function generate() {
@@ -39,6 +41,7 @@ export function BottlenecksView({ boardId, boardName, usage, canGenerate, run = 
     try {
       const res = await run({ boardId });
       setState(res.ok ? { status: "done", data: res.data } : { status: "failed", failure: failureOf(res) });
+      if (res.ok) router.refresh(); // refreshes the usage meter
     } catch {
       setState({ status: "failed", failure: "unavailable" });
     }

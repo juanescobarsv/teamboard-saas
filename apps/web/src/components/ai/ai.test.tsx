@@ -175,6 +175,17 @@ describe("AiHost command registration", () => {
     expect(nav.push).toHaveBeenCalledWith("/boards/b1/summary");
   });
 
+  it("offers every AI tool as a visible control, and none to a viewer", async () => {
+    const v = mount("viewer");
+    expect(screen.queryByRole("navigation", { name: "AI tools" })).toBeNull();
+    v.unmount();
+    mount("member");
+    const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["/boards/b1/summary", "/boards/b1/triage", "/boards/b1/bottlenecks"]);
+    fireEvent.click(screen.getByRole("button", { name: "Create with AI" }));
+    expect(await screen.findByText("Create task with AI")).toBeTruthy();
+  });
+
   it("opens the dialog from the command", async () => {
     mount("member");
     expect(screen.queryByText("Create task with AI")).toBeNull();

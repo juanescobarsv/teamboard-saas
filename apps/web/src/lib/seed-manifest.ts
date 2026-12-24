@@ -65,6 +65,9 @@ export const SEED_BOARDS = [
   { id: "seed-board-globex-content", org: "globex", name: "Content Calendar" },
 ] as const satisfies readonly { id: string; org: SeedOrgKey; name: string }[];
 
+/** The seed creates every board this long before its reference instant. */
+export const SEED_BOARD_AGE_DAYS = 42;
+
 export const SEED_BOARD_NAMES = SEED_BOARDS.map((b) => b.name);
 
 /** Column names of every seeded board, in order; the last one is the done column. */

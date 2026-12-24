@@ -14,7 +14,7 @@ type Frame =
   | ({ type: "item" } & Item)
   | { type: "flag"; reason: "citation_removed"; removed: string[] }
   | { type: "flag"; reason: "line_dropped"; why: string }
-  | { type: "done"; recording: boolean; items: number; ok: boolean; error?: string; noActivity?: boolean };
+  | { type: "done"; recording: boolean; weekEnding?: string; items: number; ok: boolean; error?: string; noActivity?: boolean };
 
 export type SummaryViewProps = {
   boardId: string;
@@ -66,6 +66,7 @@ type State = {
   items: Item[];
   removed: number;
   recording: boolean;
+  weekEnding?: string;
   noActivity: boolean;
   failure?: AiFailure;
 };
@@ -128,10 +129,16 @@ export function SummaryView({ boardId, boardName, taskIds, usage, canGenerate, f
 
       <Meter label="AI actions this month" value={usage.used} max={usage.limit} className="max-w-xs" />
 
-      {s.status === "failed" && s.failure && <FailureNotice failure={s.failure} />}
+      {s.status === "failed" && s.failure && <FailureNotice failure={s.failure} subject="board" />}
+
+      {s.weekEnding && (
+        <p role="note" className="max-w-prose text-[12px] text-text-2">
+          {`Recorded model answer for the seeded week ending ${s.weekEnding}. The text does not include later changes to this board.`}
+        </p>
+      )}
 
       {s.counts && (
-        <dl className="grid grid-cols-3 gap-3" aria-label="Counts for the last 7 days">
+        <dl className="grid grid-cols-3 gap-3" aria-label="Counts for the week">
           {(
             [
               ["Created", s.counts.created],
@@ -212,6 +219,7 @@ function reduce(p: State, f: Frame): State {
         status: f.ok ? "done" : "failed",
         failure: f.ok ? undefined : classifyFailure(f.error),
         recording: f.recording,
+        weekEnding: f.weekEnding,
         noActivity: !!f.noActivity,
       };
   }

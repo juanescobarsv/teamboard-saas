@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { SystemBadges } from "@/components/shell/badges";
 import { ToastProvider } from "@/components/ui";
+import { siteUrl } from "@/lib/site-url";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 import "./globals.css";
 
@@ -17,12 +18,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const siteUrl = process.env.BETTER_AUTH_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
-
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    siteUrl ? (siteUrl.startsWith("http") ? siteUrl : `https://${siteUrl}`) : "http://localhost:3000",
-  ),
+  metadataBase: new URL(siteUrl()),
   title: "TeamBoard",
   description: "Multi-tenant realtime team boards with RBAC, audit log and billing",
 };
