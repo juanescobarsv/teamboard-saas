@@ -7,6 +7,8 @@ updates:
     groups:
       npm-dependencies:
         patterns: ["*"]
+        # A new SDK pins a new API version, so its webhook fixtures must be recorded again by hand.
+        exclude-patterns: ["stripe"]
     # Toolchain majors are decided by hand, not by a bot PR.
     ignore:
       - dependency-name: typescript

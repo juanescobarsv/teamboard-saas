@@ -5,3 +5,7 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
   esbuild: true
+# Patched transitive versions (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f, GHSA-fchq-xxfc-3c5m).
+overrides:
+  cross-spawn: ^7.1.1
+  hono: ^4.13.26
