@@ -14,9 +14,9 @@ import {
 import { SUMMARY_MODEL } from "@/server/ai/prompts/summary";
 import { writeAudit } from "@/server/kit/audit";
 import { defineRoute } from "@/server/kit/endpoint";
-import { getEnv } from "@/lib/env";
 import { logInvocation } from "@/lib/logger";
-import { loadSummaryInput } from "@/server/repo/summary";
+import { recordedWeek, seededWeekEnd } from "@/server/ai/recorded-week";
+import { loadBoardCreatedAt, loadSummaryInput } from "@/server/repo/summary";
 
 const boardId = z.string().min(1).max(100);
 // The route has no path segment: `boardId` comes from the JSON body. The optional params field
@@ -44,22 +44,13 @@ async function readBoardId(
 }
 
 /**
- * The instant the summary window ends at. The demo answers from recordings made at the seed's
- * reference instant, and the prompt carries day offsets relative to it, so in replay mode with
- * `SEED_REFERENCE_DATE` set the window ends there (the rule `db:seed` uses); otherwise it is now.
- */
-export function summaryNow(): Date {
-  const env = getEnv();
-  return env.AI_PROVIDER === "replay" && env.SEED_REFERENCE_DATE
-    ? new Date(`${env.SEED_REFERENCE_DATE}T12:00:00Z`)
-    : new Date();
-}
-
-/**
  * `POST /api/ai/summary { boardId }`. Needs `ai:use` (declared) plus `board:read` (handler) and a same-origin request (both by the
  * kit). Streams NDJSON frames `counts`, `item`, `flag`, `done`; counts come from SQL, items only
  * after validation. Quota is charged before the first byte and refunded (savepoint) when the
  * provider cannot start, so a replay miss or provider failure is a plain HTTP error.
+ *
+ * With the replay provider a seeded board is answered from the recording of its seeded week: the
+ * window ends at the board's seed instant instead of now, and `done.weekEnding` tells the reader.
  */
 export const weeklySummary = defineRoute({
   id: "ai.summary",
@@ -71,15 +62,19 @@ export const weeklySummary = defineRoute({
     // second cell, `board:read`, is checked here, mirroring `ai.draftTask`.
     if (!can(ctx.role, "board", "read")) throw new Forbidden();
     const id = await readBoardId(p.boardId, meta.request);
-    const input = await loadSummaryInput(tx, ctx.organizationId, id, summaryNow());
+    const provider = activeProvider();
+    const recorded = provider.id === "replay" ? recordedWeek(id) : null;
+    const now = recorded
+      ? seededWeekEnd(await loadBoardCreatedAt(tx, ctx.organizationId, id))
+      : new Date();
+    const input = await loadSummaryInput(tx, ctx.organizationId, id, now);
 
     if (input.events.length === 0) {
       const text = noActivityFrames(input).map(encodeFrame).join("");
       return new Response(text, { headers: NDJSON });
     }
 
-    const provider = activeProvider();
-    const req = buildSummaryRequest(input, meta.request?.signal);
+    const req = { ...buildSummaryRequest(input, meta.request?.signal), ...recorded };
     const iterator = provider.stream(req)[Symbol.asyncIterator]();
     const first = await tx.transaction(async (sp) => {
       await authorizeAiCall(sp as OrgTx, { provider });
@@ -92,6 +87,7 @@ export const weeklySummary = defineRoute({
       first,
       rest: iterator,
       recording: provider.id === "replay",
+      weekEnding: recorded ? now.toISOString().slice(0, 10) : undefined,
       stats,
     });
     const encoder = new TextEncoder();

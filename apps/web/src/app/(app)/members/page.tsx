@@ -5,6 +5,7 @@ import { MembersView } from "@/components/members/members-view";
 import { ErrorState } from "@/components/ui";
 import { resolveOrgContext } from "@/server/auth/org-context";
 import { list, listInvitations } from "@/server/endpoints/members";
+import { isLockedDemoOrg } from "@/server/kit/demo-guard";
 import { current } from "@/server/endpoints/org";
 
 export const metadata = { title: "Members" };
@@ -33,6 +34,7 @@ export default async function MembersPage() {
       currentUserId={ctx.userId}
       orgName={org.data.name}
       members={members.data}
+      demoLocked={isLockedDemoOrg(ctx.organizationId)}
       invitations={pending}
       seats={{ used: members.data.length + pending.length, limit: PLAN_LIMITS[org.data.plan].seats, plan: org.data.plan }}
     />

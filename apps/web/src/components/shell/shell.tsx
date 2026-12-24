@@ -63,13 +63,13 @@ export function Shell({ role, orgSlot, paletteSlot, children }: ShellProps) {
         <header className="flex h-11 items-center border-b border-border px-4">
           {/* Static: paints with the shell, so LCP never waits on data. Pages below use h2. */}
           <h1 className="text-[15px] font-semibold text-text">{titleFor(pathname)}</h1>
+          <PaletteMount role={role} />
         </header>
         <main id="main" className="min-w-0 flex-1 p-4">
           {children}
         </main>
       </div>
       {paletteSlot}
-      <PaletteMount role={role} />
     </div>
   );
 }

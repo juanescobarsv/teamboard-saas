@@ -27,6 +27,7 @@ import {
 import { GLOBEX_AI_USED, buildBillingRows, monthStart, type BillingSeedRows } from "./billing";
 import { createRng, type Rng } from "./rng";
 import {
+  SEED_BOARD_AGE_DAYS,
   SEED_BOARDS,
   SEED_COLUMN_NAMES,
   SEED_MEMBERSHIPS,
@@ -261,7 +262,8 @@ export function buildSeedRows({ referenceDate, rngSeed }: SeedOptions): Rows {
       taskCounter: TASKS_PER_BOARD,
       archivedAt: null,
       createdBy: owner,
-      createdAt: ago(42 * DAY_MS),
+      // The replayed weekly summary derives the reference instant from this age.
+      createdAt: ago(SEED_BOARD_AGE_DAYS * DAY_MS),
     });
   });
 

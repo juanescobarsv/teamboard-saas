@@ -43,7 +43,7 @@ export function RunningState({ label }: { label: string }) {
 }
 
 export function RunFailure({ failure }: { failure: AiFailure }) {
-  return <FailureNotice failure={failure} />;
+  return <FailureNotice failure={failure} subject="board" />;
 }
 
 export function InvalidAnswer() {
@@ -58,13 +58,20 @@ export function InvalidAnswer() {
 export function RunSummaryLine({ meta }: { meta: AgentRunMeta }) {
   const cost = Number(meta.costEstimateUsd);
   return (
-    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-text-2">
-      <Badge>{meta.provider === "replay" ? "recording" : meta.provider}</Badge>
-      <span className="font-mono tabular-nums">{`${meta.usage.inputTokens + meta.usage.outputTokens} tokens`}</span>
-      <span className="font-mono tabular-nums">{cost > 0 ? `~$${cost.toFixed(4)}` : "$0 (recorded or subscription run)"}</span>
-      <span>{`${meta.toolCalls.length} tool ${meta.toolCalls.length === 1 ? "call" : "calls"}`}</span>
-      {meta.dropped > 0 && <span>{`${meta.dropped} model ${meta.dropped === 1 ? "item" : "items"} removed by validation`}</span>}
-    </p>
+    <div className="flex flex-col gap-1">
+      {meta.provider === "replay" && (
+        <p role="note" className="max-w-prose text-[12px] text-text-2">
+          Recorded run on the seeded data: the tool calls run again on the current data, the model&apos;s answer does not change.
+        </p>
+      )}
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-text-2">
+        <Badge>{meta.provider === "replay" ? "recording" : meta.provider}</Badge>
+        <span className="font-mono tabular-nums">{`${meta.usage.inputTokens + meta.usage.outputTokens} tokens`}</span>
+        <span className="font-mono tabular-nums">{cost > 0 ? `~$${cost.toFixed(4)}` : "$0 (recorded or subscription run)"}</span>
+        <span>{`${meta.toolCalls.length} tool ${meta.toolCalls.length === 1 ? "call" : "calls"}`}</span>
+        {meta.dropped > 0 && <span>{`${meta.dropped} model ${meta.dropped === 1 ? "item" : "items"} removed by validation`}</span>}
+      </p>
+    </div>
   );
 }
 

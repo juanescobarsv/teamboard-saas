@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { SuggestionSource, TriageSuggestion } from "@teamboard/shared/agent";
 import { triageApply, triageRun } from "@/app/_actions/ai-agent";
@@ -38,6 +39,7 @@ export type TriageViewProps = {
 };
 
 export function TriageView({ boardId, boardName, members, usage, canGenerate, canApply, run = triageRun, apply = triageApply }: TriageViewProps) {
+  const router = useRouter();
   const [state, setState] = useState<{ status: "idle" | "running" | "done" | "failed"; data?: TriageRunResult; failure?: AiFailure }>({ status: "idle" });
   const [rows, setRows] = useState<Record<string, Row>>({});
   const names = new Map(members.map((m) => [m.id, m.name]));
@@ -49,6 +51,7 @@ export function TriageView({ boardId, boardName, members, usage, canGenerate, ca
     try {
       const res = await run({ boardId });
       setState(res.ok ? { status: "done", data: res.data } : { status: "failed", failure: failureOf(res) });
+      if (res.ok) router.refresh(); // refreshes the usage meter
     } catch {
       setState({ status: "failed", failure: "unavailable" });
     }
@@ -115,9 +118,13 @@ export function TriageView({ boardId, boardName, members, usage, canGenerate, ca
                       <div className="flex flex-wrap items-center gap-2 text-[12px] text-text-2">
                         <span>Priority</span>
                         <Badge>{s.currentPriority}</Badge>
-                        <span aria-hidden="true">to</span>
-                        <span className="sr-only">changes to</span>
-                        <Badge className="border-accent text-text">{s.priority}</Badge>
+                        {s.priority !== s.currentPriority && (
+                          <>
+                            <span aria-hidden="true">to</span>
+                            <span className="sr-only">changes to</span>
+                            <Badge className="border-accent text-text">{s.priority}</Badge>
+                          </>
+                        )}
                         {s.assigneeId !== s.currentAssigneeId && (
                           <>
                             <span>Owner</span>

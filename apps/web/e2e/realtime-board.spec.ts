@@ -1,4 +1,3 @@
-import { CURATED_SENTENCES } from "../src/server/ai/nl-create";
 import { expect, test } from "./fixtures";
 import {
   cardByTitle,
@@ -160,7 +159,8 @@ test("Create task with AI from the palette adds the task in both sessions", asyn
 }) => {
   const [a, b] = await sessions(2);
   await Promise.all([openQ4Board(a, "avery"), openQ4Board(b, "casey")]);
-  const sentence = CURATED_SENTENCES[0]!;
+  // Recorded, but no longer suggested in the UI: "Friday" replays the offset of the recording day.
+  const sentence = "Ship pricing page copy, Mia, due Friday, high priority";
 
   await a.keyboard.press("ControlOrMeta+k");
   await a.getByPlaceholder("Type a command").fill("Create task with AI");

@@ -37,8 +37,15 @@ const COPY: Record<AiFailure, { status: "warning" | "critical"; title: string; b
   error: { status: "critical", title: "Something went wrong", body: "Try again." },
 };
 
-export function FailureNotice({ failure }: { failure: AiFailure }) {
-  const c = COPY[failure];
+/** `replay_miss` where the input is a board, not a sentence. */
+const BOARD_MISS: (typeof COPY)["replay_miss"] = {
+  status: "warning",
+  title: "No recording for this board",
+  body: "This deployment replays recorded answers, and only the seeded demo boards have one. Open a seeded board to see this feature.",
+};
+
+export function FailureNotice({ failure, subject = "sentence" }: { failure: AiFailure; subject?: "sentence" | "board" }) {
+  const c = failure === "replay_miss" && subject === "board" ? BOARD_MISS : COPY[failure];
   return (
     <div role="alert" data-failure={failure} className="flex flex-col gap-1.5 rounded-panel border border-border p-3 text-[13px]">
       <StatusBadge status={c.status}>{c.title}</StatusBadge>

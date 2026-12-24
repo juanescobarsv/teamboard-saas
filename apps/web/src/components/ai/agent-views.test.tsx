@@ -8,6 +8,7 @@ vi.mock("@/app/_actions/ai-agent", () => ({
   bottlenecksRun: vi.fn(),
   auditDigest: vi.fn(),
 }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>

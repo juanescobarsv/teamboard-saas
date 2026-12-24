@@ -23,6 +23,8 @@ export type SummaryFrame =
       type: "done";
       /** True when the answer is a committed recording, not a live model call. */
       recording: boolean;
+      /** Last day of the seeded week a recording describes; absent for a live answer. */
+      weekEnding?: string;
       items: number;
       ok: boolean;
       error?: ErrorCode;
@@ -82,6 +84,7 @@ export async function* summaryFrames(opts: {
   first: IteratorResult<LlmChunk>;
   rest: AsyncIterator<LlmChunk>;
   recording: boolean;
+  weekEnding?: string;
   stats: StreamStats;
 }): AsyncGenerator<SummaryFrame> {
   const { input, stats } = opts;
@@ -126,6 +129,7 @@ export async function* summaryFrames(opts: {
   yield {
     type: "done",
     recording: opts.recording,
+    ...(opts.weekEnding ? { weekEnding: opts.weekEnding } : {}),
     items: stats.items,
     ok: stats.ok,
     ...(stats.error ? { error: stats.error } : {}),

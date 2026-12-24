@@ -37,6 +37,7 @@ test("create with c, edit, and move a task by keyboard and by pointer", async ({
   await expect.poll(() => columnOf(page.getByTestId("task-card").filter({ hasText: `${title} edited` }))).not.toBe(before);
 
   // Pointer drag back to the first column.
+  await expect(edited).not.toHaveAttribute("aria-busy", "true");
   const handle = page.getByTestId("task-card").filter({ hasText: `${title} edited` }).getByTestId("drag-handle");
   const target = page.locator(`[data-column-id="${before}"] [data-testid="task-card"]`).first();
   await handle.scrollIntoViewIfNeeded();

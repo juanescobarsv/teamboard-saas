@@ -29,7 +29,7 @@ export function BoardList({ boards, usage, role }: BoardListProps) {
           <Link href="/billing" className="text-accent underline">
             Upgrade your plan
           </Link>{" "}
-          or archive a board.
+          to add more.
         </p>
       )}
       <Panel title="Boards">

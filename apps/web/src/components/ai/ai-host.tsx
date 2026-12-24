@@ -1,11 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { can } from "@teamboard/shared/permissions";
 import type { Role } from "@teamboard/shared/roles";
 import type { BoardStore } from "@/components/board/board-store";
+import { Button } from "@/components/ui";
 import { registerCommand } from "@/lib/commands";
 
 // Loaded only when first opened, so the dialog never weighs on the board's first load.
@@ -25,7 +27,13 @@ export type AiHostProps = {
 export const CREATE_WITH_AI_ID = "ai.createTask";
 export const WEEKLY_SUMMARY_ID = "ai.weeklySummary";
 
-/** Registers the two AI commands on the command bus and hosts the lazily loaded draft dialog. */
+const TOOL_LINKS = [
+  ["summary", "Weekly summary"],
+  ["triage", "Triage backlog"],
+  ["bottlenecks", "Find bottlenecks"],
+] as const;
+
+/** The AI tools of a board: a visible row (the touch path) plus the same commands on the command bus. */
 export function AiHost({ boardId, store, columns, names, role, ai }: AiHostProps) {
   const router = useRouter();
   const routerRef = useRef(router);
@@ -34,6 +42,10 @@ export function AiHost({ boardId, store, columns, names, role, ai }: AiHostProps
   });
   const [open, setOpen] = useState(false);
   const [everOpened, setEverOpened] = useState(false);
+  const openDraft = useCallback(() => {
+    setEverOpened(true);
+    setOpen(true);
+  }, []);
   const canDraft = can(role, "ai", "use") && can(role, "task", "create");
   const canSummarize = can(role, "ai", "use") && can(role, "board", "read");
 
@@ -45,10 +57,7 @@ export function AiHost({ boardId, store, columns, names, role, ai }: AiHostProps
           id: CREATE_WITH_AI_ID,
           title: "Create task with AI",
           permission: ["ai", "use"],
-          run: () => {
-            setEverOpened(true);
-            setOpen(true);
-          },
+          run: openDraft,
         }),
       );
     }
@@ -78,20 +87,39 @@ export function AiHost({ boardId, store, columns, names, role, ai }: AiHostProps
       }
     }
     return () => offs.forEach((off) => off());
-  }, [boardId, canDraft, canSummarize]);
+  }, [boardId, canDraft, canSummarize, openDraft]);
 
   const members = useMemo(() => Object.entries(names).map(([id, name]) => ({ id, name })), [names]);
-  if (!canDraft || !everOpened) return null;
+  if (!canDraft && !canSummarize) return null;
   return (
-    <NlDraftDialog
-      open={open}
-      onOpenChange={setOpen}
-      boardId={boardId}
-      store={store}
-      columns={columns}
-      members={members}
-      provider={ai.provider}
-      curatedSentences={ai.sentences}
-    />
+    <>
+      <nav aria-label="AI tools" className="flex flex-wrap items-center gap-2 text-[13px]">
+        <span className="text-[12px] text-text-2">AI tools</span>
+        {canDraft && <Button onClick={openDraft}>Create with AI</Button>}
+        {canSummarize &&
+          TOOL_LINKS.map(([path, label]) => (
+            <Link
+              key={path}
+              href={`/boards/${boardId}/${path}`}
+              prefetch={false}
+              className="inline-flex min-h-11 items-center rounded-control border border-border-strong px-2.5 text-text hover:bg-raised md:min-h-[26px]"
+            >
+              {label}
+            </Link>
+          ))}
+      </nav>
+      {canDraft && everOpened && (
+        <NlDraftDialog
+          open={open}
+          onOpenChange={setOpen}
+          boardId={boardId}
+          store={store}
+          columns={columns}
+          members={members}
+          provider={ai.provider}
+          curatedSentences={ai.sentences}
+        />
+      )}
+    </>
   );
 }

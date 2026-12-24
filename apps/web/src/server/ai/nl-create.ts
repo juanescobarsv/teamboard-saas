@@ -14,12 +14,11 @@ import type { LlmProvider, LlmUsage } from "./provider";
 /**
  * Sentences with a recording for every seeded organization (`evals/demo.ts`, T33), shown when the
  * replay provider has no answer for the input. Recorded due offsets are re-anchored to today, so a
- * weekday ("due Friday") keeps the offset of the day it was recorded.
+ * weekday ("due Friday") would be right only on the weekday it was recorded; none is offered.
  */
 export const CURATED_SENTENCES: readonly string[] = [
-  "Ship pricing page copy, Mia, due Friday, high priority",
-  "Fix the flaky checkout test, urgent, put it in In progress",
   "Blake to review the onboarding copy tomorrow",
+  "Fix the flaky checkout test, urgent, put it in In progress",
   "Draft the release notes in 3 days and move it to Review",
   "Update the status page runbook sometime next week, low priority",
   "Prepare the customer webinar deck for Avery in two weeks",

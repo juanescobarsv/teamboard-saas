@@ -15,12 +15,22 @@ export type MemberRow = { userId: string; name: string; email: string; role: Rol
  * owner may grant or revoke owner, so other roles do not see that option or those rows editable.
  * The server re-checks all of it.
  */
-export function MembersTable({ members, role, currentUserId }: { members: MemberRow[]; role: Role; currentUserId: string }) {
+export function MembersTable({
+  members,
+  role,
+  currentUserId,
+  readOnly = false,
+}: {
+  members: MemberRow[];
+  role: Role;
+  currentUserId: string;
+  readOnly?: boolean;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | undefined>();
   const [pending, start] = useTransition();
-  const canUpdate = can(role, "member", "update");
-  const canRemove = can(role, "member", "delete");
+  const canUpdate = !readOnly && can(role, "member", "update");
+  const canRemove = !readOnly && can(role, "member", "delete");
 
   function run(fn: () => Promise<{ ok: boolean; error?: { code: string } }>) {
     setError(undefined);

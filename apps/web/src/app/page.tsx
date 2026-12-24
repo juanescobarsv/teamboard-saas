@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SYNTHETIC_NOTICE } from "@/components/shell/auth-card";
+import { getEnv } from "@/lib/env";
 import { resolveSessionContexts } from "@/server/auth/org-context";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const { user, org } = await resolveSessionContexts();
   if (user) redirect(org ? "/boards" : "/onboarding");
+  const demo = getEnv().DEMO_MODE;
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-4 p-8">
       <h1 className="text-4xl font-semibold tracking-tight">TeamBoard</h1>
@@ -20,7 +22,7 @@ export default async function Home() {
           href="/sign-in"
           className="inline-flex min-h-11 items-center rounded-control bg-accent px-3 text-[13px] font-medium text-on-accent md:min-h-[26px]"
         >
-          Sign in
+          {demo ? "Try the demo" : "Sign in"}
         </Link>
         <Link
           href="/sign-up"
