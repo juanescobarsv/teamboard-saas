@@ -101,7 +101,7 @@ Locally and in tests the same payloads are also POSTed to the route over HTTP. R
 A small Better Auth plugin adds `POST /api/auth/demo/sign-in`. It is placed in the plugin list only when `DEMO_MODE=true`, so without the flag the route does not exist (404), and it creates a normal session only for emails in the seed manifest.
 Seeded users have no credential account, so they cannot be signed into through the password form. The e2e suite uses the same endpoint.
 Fallback if the plugin API differs in the pinned version: a server action that signs in with a per-deployment password derived from `BETTER_AUTH_SECRET`.
-`DEMO_MODE` is safe only behind Vercel Authentication; `verify-private.sh` after each deploy is the control. Demo reset from the palette is cut (ADR-026); `pnpm db:seed` stays and re-anchors dates.
+Superseded by ADR-049 for the public demo: `DEMO_MODE` is safe only behind Vercel Authentication; `verify-private.sh` after each deploy is the control. Demo reset from the palette is cut (ADR-026); `pnpm db:seed` stays and re-anchors dates.
 
 ## ADR-020 Plan limits and plan state (A7) (2026-11-29)
 
@@ -259,3 +259,13 @@ A bottleneck finding cites call numbers and survives only with a recorded, succe
 ## ADR-048 Agent evals run the real agent live; CI re-scores the committed answers (v2)
 
 `pnpm evals:agent` seeds one synthetic organization per case (plus a foreign one) and runs `runAgent` with `claude-cli` over the stdio MCP server, N repeats per case, scoring with the product validators. Proportions carry Wilson 95% intervals, per-run means a case-clustered bootstrap. Each run consumes one `eval` daily-guard unit; a used-up guard refuses to start or stops the run, and the results say so. The results file keeps every answer and tool call, so the CI `evals` job re-scores them with no model and no database, and `evals:check` gates the latest held-out run, its dataset hash and its prompt hash. Rejected: replaying agent recordings in CI (the tools need Postgres, and the job has none) and promptfoo (a second harness beside the existing Vitest one).
+
+## ADR-049 The public demo is shared, so seeded organizations are locked (2026-12-24)
+
+The deployment is public with `DEMO_MODE=true`: anyone can become a seeded owner with one click. With `DEMO_MODE` on, `server/kit/demo-guard.ts` makes the server refuse, for the two seeded organizations, deletion, every membership and invitation change, and renaming or archiving a seeded board. Tasks, new boards, AI runs and fake billing stay writable because they are what the demo shows.
+Organizations that visitors create themselves are not affected, so those flows can still be tried after sign-up.
+Accepted risk: a visitor can leave junk tasks or text on a seeded board. There is no scheduled reset; `pnpm db:seed` restores the data. Rejected: a read-only demo (it would hide the realtime board and the audit log) and a reset endpoint (it would need the owner database role at runtime). Replaces the last paragraph of ADR-019 and PRD assumption A6.
+
+## ADR-050 The replayed weekly summary belongs to the seeded board, not to its content (2026-12-24)
+
+Under ADR-036 the summary hit its recording only with `SEED_REFERENCE_DATE` set to the seeded date and with an untouched board. The live demo had neither for long. In replay mode a seeded board now always gets its own recording, and the counts window ends at the board's seed instant (its creation time plus the fixed seed age). The page says that the text is a recorded answer for the week ending on that date and leaves out later changes. Other boards still answer `replay_miss`, with a message about boards. Replaces ADR-036.

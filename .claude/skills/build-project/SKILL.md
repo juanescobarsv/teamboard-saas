@@ -9,11 +9,11 @@ Orchestrator on opus, effort high. FACTORY=~/Desktop/personal/portfolio/portfoli
 4. **Gate per PR** (automatic, in order): CI green -> `e2e-verifier` -> `code-reviewer` -> `security-reviewer`. Requested changes go back to the same implementer (max 3 loops). On approval `gh pr merge --squash --delete-branch`.
 5. **Integrate** after each wave: rebase remaining branches, run full suite + evals on main, fix regressions first; `git worktree prune`, delete merged branches, confirm `git worktree list` shows only main.
 6. **Harden**: budget guard (Postgres counter; Upstash only if configured), error/empty/loading states, accessibility pass, Lighthouse, seeded demo data, 404 page, OG image.
-7. **Ship** (release-manager; run `scripts/preflight.sh` first; deploy with `scripts/with-secret.sh VERCEL_TOKEN -- vercel deploy --prod --yes`; anonymous check = `scripts/verify-private.sh <url>`): deploy to Vercel production with protection ON, verify with scripts/verify-private.sh, smoke-test authenticated, tag v1.0.0, release on the private repo.
+7. **Ship** (release-manager; run `scripts/preflight.sh` first; deploy with `scripts/with-secret.sh VERCEL_TOKEN -- vercel deploy --prod --yes`): deploy to Vercel production, smoke-test, tag v1.0.0, create the release.
 8. **Docs** (docs-writer): README (templates/README.template.md), docs/case-study.md, docs/evals.md, demo GIF, architecture diagram, "Built with agents" from real build-log numbers.
 9. **Memory** (scribe): update $FACTORY registry (projects.json, PORTFOLIO.md, ideas.md), then run `/profile-sync` (local only).
-10. **Retro**: docs/retro.md; apply low-risk edits to factory CLAUDE.md/templates/agents and commit them in the factory repo (private); log the rest in registry/ideas.md.
-11. `touch $FACTORY/registry/.done-<slug>`; `$FACTORY/scripts/notify.sh done <slug> <protected-url>`.
+10. **Retro**: docs/retro.md; apply low-risk edits to factory CLAUDE.md/templates/agents and commit them in the factory repo; log the rest in registry/ideas.md.
+11. `touch $FACTORY/registry/.done-<slug>`; `$FACTORY/scripts/notify.sh done <slug> <url>`.
 Stop and notify only for missing credentials, uncovered spend, or a gate failing 3 times.
 
 ## Resilience rules (apply in every phase; learned from project 01)

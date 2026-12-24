@@ -8,7 +8,7 @@ A small product team shares one SaaS with other companies. Four things must hold
 
 ## Approach
 
-- **Isolation in two layers.** Every query goes through a tenant-scoped repository with an `OrgContext` minted on the server from the session; Postgres RLS (app connects as a non-owner role) is the second layer. The isolation suite runs every endpoint as organization B's owner with organization A's IDs, once with RLS and once as the owner role without it. Result on 2026-11-30: 36 endpoints, every case `not_found` or own-organization-only, 157 tests across the isolation, permission and inventory suites.
+- **Isolation in two layers.** Every query goes through a tenant-scoped repository with an `OrgContext` minted on the server from the session; Postgres RLS (app connects as a non-owner role) is the second layer. The isolation suite runs every endpoint as organization B's owner with organization A's IDs, once with RLS and once as the owner role without it. Result on 2026-12-24: 46 endpoints, every case `not_found` or own-organization-only, 197 tests across the isolation, permission and inventory suites.
 - **One permission matrix.** `packages/shared` holds it; Better Auth roles and UI gating derive from it. The permission suite runs 4 roles plus anonymous over every endpoint. An inventory test fails if an action or route is not registered with cases.
 - **The log is the truth.** A board mutation, its `board_events` row and its audit row commit in one transaction. Realtime (SSE tail of the log, ADR-012) only says "look again"; clients catch up from the persisted sequence. A convergence suite drops, duplicates and delays hints with random reconnects: 200 mutations x 5 seeds x 2 transport setups, 0 lost, 0 duplicated.
 - **Webhooks as untrusted, unordered, at-least-once.** Verify the raw body, dedupe by event ID, acknowledge, process by re-fetching state. Suites cover triple delivery, 10 parallel deliveries, crashes at three points, 24 shuffles of the event order (one subscription row each time) and 31 payload mutations x 6 event types (all rejected).
@@ -24,7 +24,7 @@ A small product team shares one SaaS with other companies. Four things must hold
 | Realtime, cross-instance path, 200 frames                  | p50 319 ms, p95 478 ms (target 1 s)                                                     | build log H7   |
 | Realtime, deployed, 15 moves, by hand                      | p50 107 ms, p95 402 ms                                                                  | build log Ship |
 | Webhook acknowledge, 100 deliveries x 3 runs               | p95 4.6, 4.3, 3.4 ms                                                                    | build log H7   |
-| Coverage                                                   | web 94.3% statements, 85.3% branches; shared 97.3% / 92.0%                              | build log H6   |
+| Coverage                                                   | web 94.4% statements, 85.1% branches; shared 91.8% / 92.0% (2026-12-24)                 | `pnpm test`    |
 | Lighthouse (local build)                                   | perf 100 and a11y 100 on sign-in and board                                              | build log H1   |
 | e2e soak                                                   | 120 of 120 passed locally, no retries                                                   | build log H5   |
 | API spend                                                  | $0 (subscription CLI for evals, replay on the deploy)                                   | docs/evals.md  |
@@ -37,12 +37,12 @@ Real defects caught by the suites and reviews, all fixed:
 - `ai.summary` loaded input before checking `ai:use`, so viewers could reach it (security review of M13).
 - Lint-boundary and inventory-scan bypasses, including a relative import that slipped past a lint pattern.
 - A real contrast failure: danger buttons at about 4.2:1 in both themes, found by the axe spec.
-- The replayed weekly summary missed because its window ended at the real clock; fixed in ADR-036.
+- The replayed weekly summary missed because its window ended at the real clock; fixed in ADR-036, then for good in ADR-050 after the public demo missed again.
 - Test-side findings: the soak showed one e2e flow was not repeatable and another failed from repeat 11 because earlier runs left cards on the seeded board.
 
 ## How it was built
 
-An orchestrator (Opus) delegated to role subagents from the portfolio factory; 40 planned tasks became a 20-PR merge map and 32 pull requests were merged by the hardening phase. Planning hit the 5-hour usage limit six times before the plan was committed. The human fixed the constraints (private repo, Deployment Protection on, synthetic data, no external publishing) and approved decisions. See `docs/build-log.md`.
+An orchestrator (Opus) delegated to role subagents from the portfolio factory; 40 planned tasks became a 20-PR merge map and 32 pull requests were merged by the hardening phase. Planning hit the 5-hour usage limit six times before the plan was committed. The human fixed the constraints (at the time a private repo behind Deployment Protection, synthetic data, no external publishing) and approved decisions. See `docs/build-log.md`.
 
 ## Limits and honest caveats
 

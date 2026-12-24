@@ -2,12 +2,11 @@
 
 ## 2026-11-29 Stage A: scaffold (/scaffold-project prds/03-teamboard-saas.md)
 
-- Market scan: market-researcher wrote factory registry/market/2026-11-29.md. Evidence is thin (2 opened postings, neither US-remote); realtime, audit log, shortcuts and plan limits are framed as differentiators, not demand. Versions unchanged from 11-28 except the new auth/billing/realtime packages.
 - PRD: architect expanded the starter PRD into the full template (A1-A12), status ready, copied to docs/prd.md.
-- Repo: pnpm + Turborepo monorepo (apps/web Next.js 16.4.6, packages/shared with plan limits), based on the churn-radar scaffold. Agents, build/enhance skills and GitHub templates copied from the factory. Precision Console: docs/design.md + apps/web/src/app/tokens.css, Geist via next/font.
+- Repo: pnpm + Turborepo monorepo (apps/web Next.js 16.4.6, packages/shared with plan limits), based on the churn-radar scaffold. Agents, the build skill and GitHub templates copied from the factory. Precision Console: docs/design.md + apps/web/src/app/tokens.css, Geist via next/font.
 - Env: .env.example committed; ANTHROPIC_API_KEY_DEMO injected; Neon project created (DATABASE_URL in .env, never printed); BETTER_AUTH_SECRET generated locally.
 - Vercel: project created and linked, rootDirectory apps/web, protection all, env vars added, scaffold deployed; verify-private PASS (302 to Vercel login) on production and deployment URLs.
-- Models: orchestrator Opus; market-researcher (sonnet) and architect (fable) per .claude/agents.
+- Models: orchestrator Opus; architect (fable) per .claude/agents.
 
 ## 2026-11-29 Stage B: plan (/build-project)
 
@@ -228,3 +227,11 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 - v2 merged: #40 Stripe Test Mode contract run, #41 read-only tenant-scoped MCP server, #42 triage, bottleneck and audit digest agents, #43 agent evals with real `claude-cli` scores. Resumed (attempt 3) from the branch ledger; #43 was the only open task PR.
 - GitHub Actions did not start for #41 to #43 and main (annotation: account payments failed or spending limit). Verified locally instead: typecheck, lint, `evals:check` (passed), evals project 101 tests; the full suite and build were run by the task PRs. CI needs a re-run once the owner fixes billing (owner-todo).
 - README (At a glance, Key decisions, Quality, Built with agents), llms.txt and package version updated. No new deploy: the protected demo keeps replay and the fake.
+
+## 2026-12-24 Audit fixes
+
+- Public demo: the seeded organizations refuse deletion, membership and invitation changes, and rename or archive of seeded boards (ADR-049). Test: every such call by a seeded owner leaves the seed digest unchanged.
+- Weekly summary: seeded boards are answered from the recording of their seeded week, whatever the clock, the `SEED_REFERENCE_DATE` variable or later edits (ADR-050, replaces ADR-036).
+- UI: AI tools row on the board and a "Commands" button in the header (touch path), recorded answers say so, the usage meter refreshes after a run, a past fake renewal date rolls forward.
+- Web: security headers, robots.txt, sitemap.xml; `/dev/*` is served in development only. `cross-spawn` and `hono` overridden to patched versions.
+- Docs: test, coverage and endpoint counts re-measured; triage exact match and do-nothing baseline published next to the headline.
