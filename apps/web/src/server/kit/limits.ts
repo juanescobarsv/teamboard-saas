@@ -69,3 +69,11 @@ export async function consumeAiAction(tx: OrgTx): Promise<number> {
   const limit = PLAN_LIMITS[plan].aiActionsPerMonth;
   throw new PlanLimitReached(plan, "aiActionsPerMonth", limit, limit);
 }
+
+/** Gives one AI action back to the month (`YYYY-MM-DD` of its first day) it was counted in. */
+export async function refundAiAction(tx: OrgTx, periodStart: string): Promise<void> {
+  await tx.execute(sql`
+    update usage_counters set count = count - 1
+    where organization_id = app_org() and metric = 'ai_actions'
+      and period_start = ${periodStart}::date and count > 0`);
+}

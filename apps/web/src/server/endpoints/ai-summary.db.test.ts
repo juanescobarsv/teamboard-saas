@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
+import { withOrgTx } from "@/db/tx";
 import { resetEnvCache } from "@/lib/env";
 import { dbAvailable } from "@/test/db-harness";
 
@@ -16,6 +17,7 @@ vi.mock("@/server/auth/org-context", async (importOriginal) => {
 import { createFakeProvider, createReplayProvider } from "@/server/ai";
 import { closeGuardDb } from "@/server/ai/budget";
 import { setActiveProvider } from "@/server/ai/active";
+import { consumeAiAction } from "@/server/kit/limits";
 import { NO_ACTIVITY_TEXT, type SummaryFrame } from "@/server/ai/summary";
 import { buildWorld, type World } from "./__suites__/harness";
 import { weeklySummary } from "./ai-summary";
@@ -198,5 +200,23 @@ describe.skipIf(!dbAvailable)("POST /api/ai/summary (real Postgres)", () => {
     const out = await frames(await post(w.a.board.id));
     expect(out[0]).toMatchObject({ type: "counts", truncated: true });
     expect(fake.calls[0]!.user.match(/task\.updated/g)).toHaveLength(300);
+  });
+
+  it("waits for the first words of the model without holding the quota row", async () => {
+    await signIn(w.a.users.owner);
+    const slow = createFakeProvider([{ text: "" }]);
+    const stream = slow.stream.bind(slow);
+    const ctx = await w.ctxOf(w.a.users.admin);
+    let during: unknown;
+    slow.stream = async function* (req) {
+      during = await Promise.race([
+        withOrgTx(ctx, (tx) => consumeAiAction(tx)),
+        new Promise((r) => setTimeout(() => r("blocked"), 2_000)),
+      ]);
+      yield* stream(req);
+    };
+    setActiveProvider(slow);
+    await frames(await post(w.a.board.id));
+    expect(during).toBe(2);
   });
 });

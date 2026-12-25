@@ -15,7 +15,9 @@ import { register } from "./registry";
 import { requestIdFrom } from "./request-id";
 
 export type Access =
-  | { kind: "org"; permission: Permission } // session + membership + matrix; runs in withOrgTx
+  // session + membership + matrix; runs in withOrgTx. With `tx: "own"` the handler gets no
+  // transaction and opens short ones itself: for handlers that wait on something slow (a model).
+  | { kind: "org"; permission: Permission; tx?: "own" }
   | { kind: "user" } // session only: create org, switch org, accept invitation; runs in withSystemTx
   | { kind: "public"; auth: "signature" | "none" }; // webhook, health, auth handler; no transaction
 
@@ -24,7 +26,7 @@ export type CtxOf<A extends Access> = A extends { kind: "org" }
   : A extends { kind: "user" }
     ? UserContext
     : null;
-export type TxOf<A extends Access> = A extends { kind: "public" }
+export type TxOf<A extends Access> = A extends { kind: "public" } | { tx: "own" }
   ? null
   : A extends { kind: "org" }
     ? OrgTx
@@ -106,9 +108,9 @@ async function execute<A extends Access, S extends z.ZodType, O>(
         const org = ctx as OrgContext;
         const [resource, action] = access.permission;
         if (!can(org.role, resource as Resource, action as Action)) return fail("forbidden");
-        const data = await withOrgTx(org, (tx) =>
-          def.handler(org as CtxOf<A>, tx as TxOf<A>, parsed.data, meta),
-        );
+        const run = (tx: OrgTx | null) =>
+          def.handler(org as CtxOf<A>, tx as TxOf<A>, parsed.data, meta);
+        const data = access.tx === "own" ? await run(null) : await withOrgTx(org, run);
         for (const hook of hooks) {
           try {
             hook();

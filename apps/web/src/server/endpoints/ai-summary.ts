@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { can } from "@teamboard/shared/permissions";
 import { Forbidden, InvalidInput } from "@teamboard/shared/errors";
-import { withOrgTx, type OrgTx } from "@/db/tx";
-import { authorizeAiCall, recordAiCall } from "@/server/ai";
+import { withOrgTx } from "@/db/tx";
+import { recordAiCall, runCharged } from "@/server/ai";
 import { activeProvider } from "@/server/ai/active";
 import {
   buildSummaryRequest,
@@ -47,7 +47,7 @@ async function readBoardId(
 /**
  * `POST /api/ai/summary { boardId }`. Needs `ai:use` (declared) plus `board:read` (handler) and a same-origin request (both by the
  * kit). Streams NDJSON frames `counts`, `item`, `flag`, `done`; counts come from SQL, items only
- * after validation. Quota is charged before the first byte and refunded (savepoint) when the
+ * after validation. Quota is charged before the first byte and refunded when the
  * provider cannot start, so a replay miss or provider failure is a plain HTTP error.
  *
  * With the replay provider a seeded board is answered from the recording of its seeded week: the
@@ -56,20 +56,22 @@ async function readBoardId(
 export const weeklySummary = defineRoute({
   id: "ai.summary",
   method: "POST",
-  access: { kind: "org", permission: ["ai", "use"] },
+  access: { kind: "org", permission: ["ai", "use"], tx: "own" },
   params,
-  handler: async (ctx, tx, p, meta) => {
+  handler: async (ctx, _tx, p, meta) => {
     // `ai:use` is declared (kit rejects viewers before any input load or quota charge); the
     // second cell, `board:read`, is checked here, mirroring `ai.draftTask`.
     if (!can(ctx.role, "board", "read")) throw new Forbidden();
     const id = await readBoardId(p.boardId, meta.request);
-    await limitWrites("ai", ctx, meta, tx);
     const provider = activeProvider();
     const recorded = provider.id === "replay" ? recordedWeek(id) : null;
-    const now = recorded
-      ? seededWeekEnd(await loadBoardCreatedAt(tx, ctx.organizationId, id))
-      : new Date();
-    const input = await loadSummaryInput(tx, ctx.organizationId, id, now);
+    const { input, now } = await withOrgTx(ctx, async (tx) => {
+      await limitWrites("ai", ctx, meta, tx);
+      const end = recorded
+        ? seededWeekEnd(await loadBoardCreatedAt(tx, ctx.organizationId, id))
+        : new Date();
+      return { input: await loadSummaryInput(tx, ctx.organizationId, id, end), now: end };
+    });
 
     if (input.events.length === 0) {
       const text = noActivityFrames(input).map(encodeFrame).join("");
@@ -78,10 +80,8 @@ export const weeklySummary = defineRoute({
 
     const req = { ...buildSummaryRequest(input, meta.request?.signal), ...recorded };
     const iterator = provider.stream(req)[Symbol.asyncIterator]();
-    const first = await tx.transaction(async (sp) => {
-      await authorizeAiCall(sp as OrgTx, { provider });
-      return iterator.next(); // a replay miss or provider error throws here and undoes the charge
-    });
+    // A replay miss or provider error throws on the first chunk and gives the charge back.
+    const first = await runCharged(ctx, provider, async () => undefined, () => iterator.next());
 
     const stats: StreamStats = { items: 0, ok: false };
     const frames = summaryFrames({

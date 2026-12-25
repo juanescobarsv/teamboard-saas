@@ -12,8 +12,8 @@ import { PRIORITIES } from "@teamboard/shared/board";
 import { can } from "@teamboard/shared/permissions";
 import { Forbidden, InvalidInput, NotFound } from "@teamboard/shared/errors";
 import { aiCalls, boards, tasks } from "@/db/schema/tenant";
-import type { OrgTx } from "@/db/tx";
-import { authorizeAiCall, estimateCostUsd, recordAiCall } from "@/server/ai";
+import { withOrgTx, type OrgTx } from "@/db/tx";
+import { estimateCostUsd, recordAiCall, runCharged } from "@/server/ai";
 import { activeProvider } from "@/server/ai/active";
 import {
   parseDigest,
@@ -55,28 +55,35 @@ function cliConfig(): CliAgentConfig {
 type Run = { result: AgentRunResult; provider: string };
 
 /**
- * Gate, then run. Quota and the daily guard are charged first in a savepoint (`limit_reached` or
- * `unavailable` stop the run); a failed run throws and the whole request, quota included, is undone.
+ * Gate, run, then record. `load` runs in the transaction that charges the quota; the model works
+ * outside any transaction; `done` validates the answer and writes the run's rows in another one. A
+ * run that fails, or whose rows cannot be written, costs no quota.
  */
-async function execute(
+async function execute<L extends { scope: AgentScope }, R>(
   ctx: OrgContext,
-  tx: OrgTx,
   feature: AgentFeature,
-  scope: AgentScope,
   boardId: string | undefined,
   meta: { request?: Request },
-): Promise<Run> {
-  await limitWrites("ai", ctx, meta, tx);
-  const { system, user } = agentPrompt(feature, scope);
+  load: (tx: OrgTx) => Promise<L>,
+  done: (tx: OrgTx, run: Run, loaded: L) => Promise<R>,
+): Promise<R> {
   const provider = activeProvider();
-  const result = await tx.transaction(async (sp) => {
-    await authorizeAiCall(sp as OrgTx, { provider });
-    return runAgent(
-      { feature, system, user, ctx, boardId, provider, signal: meta.request?.signal },
-      provider.id === "claude-cli" ? cliConfig() : undefined,
-    );
-  });
-  return { result, provider: provider.id };
+  return runCharged(
+    ctx,
+    provider,
+    async (tx) => {
+      await limitWrites("ai", ctx, meta, tx);
+      return load(tx);
+    },
+    async (loaded) => {
+      const { system, user } = agentPrompt(feature, loaded.scope);
+      const result = await runAgent(
+        { feature, system, user, ctx, boardId, provider, signal: meta.request?.signal },
+        provider.id === "claude-cli" ? cliConfig() : undefined,
+      );
+      return withOrgTx(ctx, (tx) => done(tx, { result, provider: provider.id }, loaded));
+    },
+  );
 }
 
 async function finish(
@@ -134,34 +141,36 @@ export type TriageRunResult = { meta: AgentRunMeta; invalid: boolean; suggestion
  */
 export const triageRun = defineAction({
   id: "ai.triageRun",
-  access: { kind: "org", permission: ["ai", "use"] },
+  access: { kind: "org", permission: ["ai", "use"], tx: "own" },
   input: boardInput,
-  handler: async (ctx, tx, input, meta): Promise<TriageRunResult> => {
+  handler: async (ctx, _tx, input, meta): Promise<TriageRunResult> => {
     if (!can(ctx.role, "task", "read")) throw new Forbidden();
-    const [{ members }, open] = await Promise.all([
-      loadDraftContext(tx, ctx.organizationId, input.boardId),
-      loadTriageTasks(tx, ctx.organizationId, input.boardId),
-    ]);
-    const board = await boardName(tx, ctx, input.boardId);
-    const run = await execute(
+    return execute(
       ctx,
-      tx,
       "backlog_triage",
-      { boardName: board },
       input.boardId,
       meta,
+      async (tx) => {
+        const [{ members }, open] = await Promise.all([
+          loadDraftContext(tx, ctx.organizationId, input.boardId),
+          loadTriageTasks(tx, ctx.organizationId, input.boardId),
+        ]);
+        return { members, open, scope: { boardName: await boardName(tx, ctx, input.boardId) } };
+      },
+      async (tx, run, { members, open }) => {
+        const v = validateTriage(run.result.text, open, new Set(members.map((m) => m.id)));
+        const info = await finish(
+          ctx,
+          tx,
+          meta,
+          "backlog_triage",
+          run,
+          { dropped: v.dropped, invalid: v.invalid, count: v.items.length },
+          { action: "ai.triage_generated", targetType: "board", targetId: input.boardId, boardId: input.boardId },
+        );
+        return { meta: info, invalid: v.invalid, suggestions: v.items };
+      },
     );
-    const v = validateTriage(run.result.text, open, new Set(members.map((m) => m.id)));
-    const info = await finish(
-      ctx,
-      tx,
-      meta,
-      "backlog_triage",
-      run,
-      { dropped: v.dropped, invalid: v.invalid, count: v.items.length },
-      { action: "ai.triage_generated", targetType: "board", targetId: input.boardId, boardId: input.boardId },
-    );
-    return { meta: info, invalid: v.invalid, suggestions: v.items };
   },
 });
 
@@ -170,31 +179,31 @@ export type BottlenecksRunResult = { meta: AgentRunMeta; invalid: boolean; findi
 /** `ai.bottlenecksRun`: findings backed by the recorded tool calls; read-only. */
 export const bottlenecksRun = defineAction({
   id: "ai.bottlenecksRun",
-  access: { kind: "org", permission: ["ai", "use"] },
+  access: { kind: "org", permission: ["ai", "use"], tx: "own" },
   input: boardInput,
-  handler: async (ctx, tx, input, meta): Promise<BottlenecksRunResult> => {
+  handler: async (ctx, _tx, input, meta): Promise<BottlenecksRunResult> => {
     if (!can(ctx.role, "board", "read")) throw new Forbidden();
-    const board = await boardName(tx, ctx, input.boardId);
-    const run = await execute(
+    return execute(
       ctx,
-      tx,
       "sprint_bottlenecks",
-      { boardName: board },
       input.boardId,
       meta,
+      async (tx) => ({ scope: { boardName: await boardName(tx, ctx, input.boardId) } }),
+      async (tx, run) => {
+        const evidence = toEvidence(run.result.calls, can(ctx.role, "audit", "read"));
+        const v = validateBottlenecks(run.result.text, evidence);
+        const info = await finish(
+          ctx,
+          tx,
+          meta,
+          "sprint_bottlenecks",
+          run,
+          { dropped: v.dropped, invalid: v.invalid, count: v.items.length },
+          { action: "ai.bottlenecks_generated", targetType: "board", targetId: input.boardId, boardId: input.boardId },
+        );
+        return { meta: info, invalid: v.invalid, findings: v.items };
+      },
     );
-    const evidence = toEvidence(run.result.calls, can(ctx.role, "audit", "read"));
-    const v = validateBottlenecks(run.result.text, evidence);
-    const info = await finish(
-      ctx,
-      tx,
-      meta,
-      "sprint_bottlenecks",
-      run,
-      { dropped: v.dropped, invalid: v.invalid, count: v.items.length },
-      { action: "ai.bottlenecks_generated", targetType: "board", targetId: input.boardId, boardId: input.boardId },
-    );
-    return { meta: info, invalid: v.invalid, findings: v.items };
   },
 });
 
@@ -212,35 +221,35 @@ export type AuditDigestResult = {
  */
 export const auditDigest = defineAction({
   id: "ai.auditDigest",
-  access: { kind: "org", permission: ["audit", "read"] },
+  access: { kind: "org", permission: ["audit", "read"], tx: "own" },
   input: z.object({}),
-  handler: async (ctx, tx, _input, meta): Promise<AuditDigestResult> => {
+  handler: async (ctx, _tx, _input, meta): Promise<AuditDigestResult> => {
     if (!can(ctx.role, "ai", "use")) throw new Forbidden();
-    const org = await loadOrgName(tx, ctx.organizationId);
-    const run = await execute(
+    return execute(
       ctx,
-      tx,
       "audit_digest",
-      { orgName: org },
       undefined,
       meta,
+      async (tx) => ({ scope: { orgName: await loadOrgName(tx, ctx.organizationId) } }),
+      async (tx, run) => {
+        const parsed = parseDigest(run.result.text);
+        const cited = parsed ? [...new Set(parsed.flatMap((i) => i.citations))] : [];
+        const known = await existingAuditIds(tx, ctx.organizationId, cited);
+        const v = parsed
+          ? validateDigest(parsed, known)
+          : { items: [], dropped: 0, invalid: true, removedCitations: 0 };
+        const info = await finish(
+          ctx,
+          tx,
+          meta,
+          "audit_digest",
+          run,
+          { dropped: v.dropped + v.removedCitations, invalid: v.invalid, count: v.items.length },
+          { action: "ai.audit_digest_generated", targetType: "organization", targetId: ctx.organizationId, boardId: null },
+        );
+        return { meta: info, invalid: v.invalid, items: v.items, removedCitations: v.removedCitations };
+      },
     );
-    const parsed = parseDigest(run.result.text);
-    const cited = parsed ? [...new Set(parsed.flatMap((i) => i.citations))] : [];
-    const known = await existingAuditIds(tx, ctx.organizationId, cited);
-    const v = parsed
-      ? validateDigest(parsed, known)
-      : { items: [], dropped: 0, invalid: true, removedCitations: 0 };
-    const info = await finish(
-      ctx,
-      tx,
-      meta,
-      "audit_digest",
-      run,
-      { dropped: v.dropped + v.removedCitations, invalid: v.invalid, count: v.items.length },
-      { action: "ai.audit_digest_generated", targetType: "organization", targetId: ctx.organizationId, boardId: null },
-    );
-    return { meta: info, invalid: v.invalid, items: v.items, removedCitations: v.removedCitations };
   },
 });
 

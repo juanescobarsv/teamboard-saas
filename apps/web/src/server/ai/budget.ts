@@ -5,7 +5,7 @@ import { createDb, type Db, type DbHandle } from "@/db/client";
 import { getAppDatabaseUrl } from "@/lib/env";
 import type { OrgTx } from "@/db/tx";
 import { isLockedDemoOrg } from "@/server/kit/demo-guard";
-import { consumeAiAction, PlanLimitReached } from "@/server/kit/limits";
+import { consumeAiAction, PlanLimitReached, refundAiAction } from "@/server/kit/limits";
 import { isLiveProvider } from "./provider";
 
 export const DEFAULT_DAILY_LIMITS: Record<AiBucket, number> = { app: 200, eval: 600 };
@@ -24,7 +24,7 @@ export class DailyGuardExhausted extends Unavailable {
 let guardHandle: DbHandle | undefined;
 
 /**
- * The daily guard's own small pool. `authorizeAiCall` runs inside the caller's `withOrgTx`, which
+ * The daily guard's own small pool. `authorizeAiCall` runs inside a `withOrgTx`, which
  * holds one client of the runtime pool; taking the guard's client from that same pool could
  * deadlock under load. The connection timeout means a wait can never be infinite.
  */
@@ -84,6 +84,8 @@ export type AiAuthorization = {
   monthlyUsed: number;
   /** Daily live calls used after this call; null for replay and fake. */
   dailyUsed: number | null;
+  /** First day of the month the action was counted in; null when a replay was served uncounted. */
+  chargedPeriod: string | null;
 };
 
 function dailyLimit(bucket: AiBucket, limits: AuthorizeOptions["limits"]): number {
@@ -99,14 +101,22 @@ function dailyLimit(bucket: AiBucket, limits: AuthorizeOptions["limits"]): numbe
  * On the shared demo organizations a used-up quota does not refuse recorded answers: they cost
  * nothing, and one visitor could otherwise turn them off for everybody until the next month.
  */
-async function chargeMonthly(tx: OrgTx, provider: AiProviderId): Promise<number> {
+async function chargeMonthly(
+  tx: OrgTx,
+  provider: AiProviderId,
+): Promise<Pick<AiAuthorization, "monthlyUsed" | "chargedPeriod">> {
   try {
-    return await consumeAiAction(tx);
+    const monthlyUsed = await consumeAiAction(tx);
+    // `now()` is the start of the transaction, so this is the month `consumeAiAction` used.
+    const res = await tx.execute<{ period: string }>(
+      sql`select date_trunc('month', now() at time zone 'utc')::date::text as period`,
+    );
+    return { monthlyUsed, chargedPeriod: res.rows[0]!.period };
   } catch (err) {
     if (!(err instanceof PlanLimitReached) || provider !== "replay") throw err;
     const res = await tx.execute<{ id: string }>(sql`select app_org() as id`);
     if (!isLockedDemoOrg(res.rows[0]?.id ?? "")) throw err;
-    return err.current;
+    return { monthlyUsed: err.current, chargedPeriod: null };
   }
 }
 
@@ -121,10 +131,18 @@ export async function authorizeAiCall(tx: OrgTx, opts: AuthorizeOptions): Promis
   const id = typeof opts.provider === "string" ? opts.provider : opts.provider.id;
   const bucket = opts.bucket ?? "app";
   return tx.transaction(async (sp) => {
-    const monthlyUsed = await chargeMonthly(sp as OrgTx, id);
+    const monthly = await chargeMonthly(sp as OrgTx, id);
     const dailyUsed = isLiveProvider(id)
       ? await consumeDailyGuard(bucket, dailyLimit(bucket, opts.limits), opts.guardDb)
       : null;
-    return { monthlyUsed, dailyUsed };
+    return { ...monthly, dailyUsed };
   });
+}
+
+/**
+ * Undoes the monthly charge of a call that produced nothing. The daily guard is not refunded: an
+ * attempted live call counts against the cost guard.
+ */
+export async function refundAiCall(tx: OrgTx, auth: AiAuthorization): Promise<void> {
+  if (auth.chargedPeriod !== null) await refundAiAction(tx, auth.chargedPeriod);
 }

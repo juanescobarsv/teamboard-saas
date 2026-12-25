@@ -9,6 +9,7 @@ import { withSpan, withStreamSpan } from "@/server/observability/otel";
 
 export * from "./provider";
 export { authorizeAiCall, DailyGuardExhausted, type AuthorizeOptions } from "./budget";
+export { runCharged } from "./charged";
 export { recordAiCall, estimateCostUsd, PRICE_TABLE, type AiCallRecord } from "./calls";
 export { createClaudeCliProvider, buildArgs, type ClaudeCliOptions } from "./claude-cli";
 export { createFakeProvider, type FakeProvider, type FakeScript, type FakeStep } from "./fake";
