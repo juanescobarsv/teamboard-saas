@@ -84,9 +84,11 @@ export function createBoardStore(opts: { boardId: string; initial: BoardState; a
       case "move": {
         const task = engine.getConfirmed().tasks[op.taskId];
         if (!task) return "conflict";
+        // A card still being created has only a provisional id, which the server does not know.
+        const known = engine.getConfirmed().tasks;
         const siblings = engine
           .getView()
-          .tasks.filter((t) => t.columnId === op.toColumnId && t.id !== op.taskId)
+          .tasks.filter((t) => t.columnId === op.toColumnId && t.id !== op.taskId && known[t.id])
           .sort(compareTasks);
         const before = siblings.find((t) => t.position > op.position);
         const after = [...siblings].reverse().find((t) => t.position < op.position);
