@@ -133,7 +133,9 @@ function TaskDialog({
   store: BoardStore;
   onClose: () => void;
 }) {
-  const initial = task ? fromTask(task) : blank;
+  // The task as it was when the dialog opened: comparing with the live task would turn another user's
+  // edit, received meanwhile, into a change made here.
+  const [initial] = useState<TaskForm>(() => (task ? fromTask(task) : blank));
   const [form, setForm] = useState<TaskForm>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof TaskForm, string>>>({});
   const set = <K extends keyof TaskForm>(k: K, v: TaskForm[K]) => setForm((f) => ({ ...f, [k]: v }));
