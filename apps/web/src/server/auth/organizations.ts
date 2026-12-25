@@ -129,10 +129,15 @@ export type InvitationRow = {
   inviterId: string;
 };
 
-/** Serializes membership changes of one organization (invites, role changes, removals, accepts). */
+/**
+ * Serializes membership changes of one organization (invites, role changes, removals, accepts).
+ * `no key update`, not `update`: every insert that references the organization takes a key-share
+ * lock on this row, and a full lock would block a task write that already holds the board lock a
+ * member removal needs next, a deadlock.
+ */
 export async function lockOrganization(tx: Tx, organizationId: string): Promise<boolean> {
   const res = await tx.execute(
-    sql`select id from organization where id = ${organizationId} for update`,
+    sql`select id from organization where id = ${organizationId} for no key update`,
   );
   return res.rows.length > 0;
 }
