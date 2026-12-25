@@ -217,6 +217,57 @@ describe.skipIf(!dbAvailable)("task endpoints", () => {
     expect(foreign).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 
+  it("concurrent moves between the same two neighbours get distinct positions between them", async () => {
+    const ctx = await w.ctxOf(w.a.users.member);
+    const boardId = w.a.board.id;
+    const [from, to] = w.a.columns;
+    const add = async (columnId: string, title: string) => {
+      const r = await create.run(ctx, { boardId, columnId, mutationId: w.id(), title });
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data.task.id;
+    };
+    const top = await add(to!.id, "top");
+    const bottom = await add(to!.id, "bottom");
+    const movers: string[] = [];
+    for (let i = 0; i < 5; i++) movers.push(await add(from!.id, `mover ${i}`));
+
+    // Every client still sees `top` directly above `bottom`.
+    const results = fulfilled(
+      await raceN(movers.length, (i) =>
+        move.run(ctx, {
+          boardId,
+          taskId: movers[i]!,
+          mutationId: w.id(),
+          expectedVersion: 1,
+          toColumnId: to!.id,
+          afterId: top,
+          beforeId: bottom,
+        }),
+      ),
+    );
+    expect(results.map((r) => r.ok)).toEqual(movers.map(() => true));
+    const snap = await snapshot.run(ctx, { boardId });
+    if (!snap.ok) throw new Error(snap.error.message);
+    const column = snap.data.tasks.filter((t) => t.columnId === to!.id);
+    expect(new Set(column.map((t) => t.position)).size).toBe(7);
+    expect([column[0]!.id, column.at(-1)!.id]).toEqual([top, bottom]);
+  });
+
+  it("a card can be placed next to two cards that already share a position", async () => {
+    const ctx = await w.ctxOf(w.a.users.member);
+    const boardId = w.a.board.id;
+    const columnId = w.a.columns[0]!.id;
+    const made = await create.run(ctx, { boardId, columnId, mutationId: w.id(), title: "mover" });
+    if (!made.ok) throw new Error(made.error.message);
+    await w.db.owner.db.execute(sql`update tasks set position = 'a0' where id in (${w.a.tasks[0]!.id}, ${w.a.tasks[1]!.id})`);
+    const moveTo = (expectedVersion: number, where: object) =>
+      move.run(ctx, { boardId, taskId: made.data.task.id, mutationId: w.id(), expectedVersion, toColumnId: columnId, ...where });
+    for (const [i, t] of w.a.tasks.entries()) {
+      expect(await moveTo(1 + 2 * i, { afterId: t.id })).toMatchObject({ ok: true });
+      expect(await moveTo(2 + 2 * i, { beforeId: t.id })).toMatchObject({ ok: true });
+    }
+  });
+
   it("a viewer is forbidden to mutate and may read the snapshot", async () => {
     const ctx = await w.ctxOf(w.a.users.viewer);
     const res = await create.run(ctx, {
