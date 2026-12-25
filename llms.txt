@@ -10,7 +10,7 @@ TypeScript 5.9 strict, Next.js 16, React 19, Postgres 17 (Neon, Docker) with row
 - Tenant isolation: 46 endpoints, 0 leaks in the isolation suite, as the app role (RLS plus repository filter) and as the owner role (repository filter only).
 - Held-out evals (`pnpm evals:check`): natural-language task creation field match 0.997, schema-valid 100%, summary faithfulness 0.988, injection followed 0.
 - Agent triage on held-out boards: priority exact match 0.871, within one level 0.971 (changing nothing scores 0.586 and 0.729).
-- 1,098 web and 151 shared tests; statement coverage web 94.4%, shared 91.8%; 22 Playwright e2e tests; Lighthouse 100 performance and accessibility locally.
+- 1,099 web and 151 shared tests; statement coverage web 94.4%, shared 91.8%; 22 Playwright e2e tests; Lighthouse 100 performance and accessibility locally.
 - Realtime publish-to-frame p95 478 ms locally (`pnpm measure:realtime`); webhook acknowledge p95 under 5 ms locally.
 
 ## Run

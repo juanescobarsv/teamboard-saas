@@ -1,11 +1,13 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeDb } from "@/db/client";
 import { seed, seedDigest } from "@/db/seed";
 import { resetEnvCache } from "@/lib/env";
 import { SEED_ORGS, SEED_USERS } from "@/lib/seed-manifest";
-import { unsafeMintOrgContext, type OrgContext } from "@/server/auth/org-context";
+import { resolveUserContextWith, unsafeMintOrgContext, type OrgContext } from "@/server/auth/org-context";
+import { createAuth } from "@/server/auth/auth";
 import { archive, create as createBoard, rename } from "@/server/endpoints/boards";
-import { changeRole, invite, leave, removeMember, revokeInvitation } from "@/server/endpoints/members";
+import { acceptInvitation, changeRole, invite, leave, removeMember, revokeInvitation } from "@/server/endpoints/members";
 import { remove } from "@/server/endpoints/org";
 import { createTestDatabase, dbAvailable, type TestDatabase } from "@/test/db-harness";
 import { DEMO_LOCKED_MESSAGE } from "./demo-guard";
@@ -64,6 +66,34 @@ describe.skipIf(!dbAvailable)("demo guard (real Postgres, canonical seed)", () =
       });
     }
     expect(await seedDigest(db.owner.db)).toBe(before);
+  });
+
+  it("refuses an invitation to a seeded organization that was created before the lock", async () => {
+    const email = "outsider@example.com";
+    const auth = createAuth(db.owner.db, "a".repeat(32), { baseURL: "http://localhost:3000" });
+    const { headers } = await auth.api.signUpEmail({
+      body: { name: "Outsider", email, password: crypto.randomUUID() },
+      returnHeaders: true,
+    });
+    const cookie = headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const outsider = await resolveUserContextWith(auth, new Headers({ cookie }));
+    await db.owner.db.execute(sql`
+      insert into invitation (id, organization_id, email, role, status, expires_at, inviter_id)
+      values ('pre-lock', ${SEED_ORGS.acme.id}, ${email}, 'owner', 'pending', now() + interval '1 day', ${SEED_USERS.avery.id})`);
+    const joined = () =>
+      db.owner.db.execute(sql`select 1 from member m join "user" u on u.id = m.user_id where u.email = ${email}`);
+
+    useDemoMode(true);
+    expect(await acceptInvitation.run(outsider, { invitationId: "pre-lock" })).toMatchObject({
+      ok: false,
+      error: { code: "forbidden", message: DEMO_LOCKED_MESSAGE },
+    });
+    expect((await joined()).rows).toHaveLength(0);
+
+    // The invitation itself was valid: only the lock stopped it.
+    useDemoMode(false);
+    expect(await acceptInvitation.run(outsider, { invitationId: "pre-lock" })).toMatchObject({ ok: true });
+    expect((await joined()).rows).toHaveLength(1);
   });
 
   it("leaves a board that a visitor created editable", async () => {
