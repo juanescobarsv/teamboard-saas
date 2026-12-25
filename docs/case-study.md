@@ -8,7 +8,7 @@ A small product team shares one SaaS with other companies. Four things must hold
 
 ## Approach
 
-- **Isolation in two layers.** Every query goes through a tenant-scoped repository with an `OrgContext` minted on the server from the session; Postgres RLS (app connects as a non-owner role) is the second layer. The isolation suite runs every endpoint as organization B's owner with organization A's IDs, once with RLS and once as the owner role without it. Result on 2026-12-24: 46 endpoints, every case `not_found` or own-organization-only, 197 tests across the isolation, permission and inventory suites.
+- **Isolation in two layers.** Every query on tenant data filters by an `OrgContext` minted on the server from the session; Postgres RLS (app connects as a non-owner role) is the second layer, except on the auth tables (organizations, members, invitations), which have only the filter. The isolation suite runs every endpoint as organization B's owner with organization A's IDs, once with RLS and once as the owner role without it. Result on 2026-12-24: 46 endpoints, every case `not_found` or own-organization-only, 197 tests across the isolation, permission and inventory suites.
 - **One permission matrix.** `packages/shared` holds it; Better Auth roles and UI gating derive from it. The permission suite runs 4 roles plus anonymous over every endpoint. An inventory test fails if an action or route is not registered with cases.
 - **The log is the truth.** A board mutation, its `board_events` row and its audit row commit in one transaction. Realtime (SSE tail of the log, ADR-012) only says "look again"; clients catch up from the persisted sequence. A convergence suite drops, duplicates and delays hints with random reconnects: 200 mutations x 5 seeds x 2 transport setups, 0 lost, 0 duplicated.
 - **Webhooks as untrusted, unordered, at-least-once.** Verify the raw body, dedupe by event ID, acknowledge, process by re-fetching state. Suites cover triple delivery, 10 parallel deliveries, crashes at three points, 24 shuffles of the event order (one subscription row each time) and 31 payload mutations x 6 event types (all rejected).
@@ -24,7 +24,7 @@ A small product team shares one SaaS with other companies. Four things must hold
 | Realtime, cross-instance path, 200 frames                  | p50 319 ms, p95 478 ms (target 1 s)                                                     | build log H7   |
 | Realtime, deployed, 15 moves, by hand                      | p50 107 ms, p95 402 ms                                                                  | build log Ship |
 | Webhook acknowledge, 100 deliveries x 3 runs               | p95 4.6, 4.3, 3.4 ms                                                                    | build log H7   |
-| Coverage                                                   | web 94.5% statements, 85.4% branches; shared 91.8% / 92.0% (2026-12-24)                 | `pnpm test`    |
+| Coverage                                                   | web 94.8% statements, 85.9% branches; shared 91.8% / 92.0% (2026-12-24)                 | `pnpm test`    |
 | Lighthouse (local build)                                   | perf 100 and a11y 100 on sign-in and board                                              | build log H1   |
 | e2e soak                                                   | 120 of 120 passed locally, no retries                                                   | build log H5   |
 | API spend                                                  | $0 (subscription CLI for evals, replay on the deploy)                                   | docs/evals.md  |
@@ -49,5 +49,5 @@ An orchestrator (Opus) delegated to role subagents from the portfolio factory; 4
 - Evals are one held-out run per suite, one labeller, and the judge is the same model family as the generator. They show the features work on this dataset, not on real user phrasing.
 - The deployed demo cannot show live model quality (replay), and billing never touched real Stripe on the deploy.
 - Latency numbers are laptop numbers except the 15-move deployed measurement, which was taken from outside the browser through the Vercel CLI.
-- Not done: rate limits on billing endpoints, a bounded pool wait in `getDbHandle()`, an organization-scoped queue for `retryJobs`; the soak workflow has not yet run in GitHub Actions.
+- Not done: rate limits on billing endpoints, an organization-scoped queue for `retryJobs`; the soak workflow has not yet run in GitHub Actions.
 - The repository and the live demo are public; the demo holds synthetic data only and the deployed AI replays recordings.

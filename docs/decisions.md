@@ -40,6 +40,8 @@ Copied from the factory. No project `.claude/settings.json` and no `.mcp.json` (
 
 Project `teamboard-saas` (rootDirectory `apps/web`, `ssoProtection.deploymentType: all`). Env for production and preview: `DATABASE_URL`, `BETTER_AUTH_SECRET` (sensitive), `AI_PROVIDER=replay`, `BILLING_PROVIDER=fake`, `DAILY_LLM_CALL_LIMIT=200`. `BETTER_AUTH_URL`, `DATABASE_URL_APP` and `DEMO_MODE` are added in Stage B once auth and the RLS role exist. Scaffold deploy: verify-private PASS on production and deployment URLs.
 
+Update 2026-12-24: the deployment is public, with Deployment Protection off (ADR-049).
+
 ## ADR-011 PRD assumptions accepted at scaffold (2026-11-29)
 
 PRD assumptions A1-A12 stand as written; Stage B turns each into its own ADR. A6 (demo sign-in) is flagged for the security reviewer.
@@ -67,6 +69,8 @@ The Better Auth HTTP handler exposes an allowlist (sign-up, sign-in, sign-out, g
 Those calls run inside our transaction: the Drizzle adapter receives a proxy that resolves to the AsyncLocalStorage-bound transaction, so the membership change, the limit check and the audit row commit together. Fallback if the adapter cannot run on a transaction object: per-organization row lock held by our transaction, Better Auth call last, compensating cancel on commit failure.
 Known limit: with verification off, anyone inside the protected deployment who holds an invite link can register the invited address. Accepted for a synthetic demo; the production fix is verification with a real email provider.
 
+Update 2026-12-24: the demo is public now, so the known limit applies to anyone who holds an invitation link. The seeded organizations refuse invitations (ADR-049).
+
 ## ADR-015 RLS on Neon: node-postgres, transaction-local context, SQL-created app role (A3) (2026-11-29)
 
 Runtime uses node-postgres through Drizzle as role `teamboard_app` on Neon's pooled endpoint: one driver locally, in CI and on Vercel; `@neondatabase/serverless` is dropped.
@@ -89,6 +93,8 @@ The handler verifies the raw body, resolves the organization from the customer I
 Processing runs after the response through Next `after()` and again on any later trigger (next webhook, billing page load, owner "Retry"). Jobs are claimed with `FOR UPDATE SKIP LOCKED`, retried with backoff up to 5 attempts, and stale locks are reclaimed.
 The processor takes a per-organization advisory lock, re-fetches the subscription from the provider inside it, writes `subscriptions` and one audit row only if the state changed, and marks the event processed in the same transaction.
 No scheduled sweep: the demo does not need one and a cron invocation was not verified to pass Deployment Protection. A production deployment would add it.
+
+Update 2026-12-24: a repeated delivery, or "Retry", also queues an event again when all of its attempts have failed.
 
 ## ADR-018 Fake billing delivers signed payloads in process (A4, A5) (2026-11-29)
 
@@ -122,6 +128,8 @@ No TanStack Query. `useOptimistic` is not used on the board: optimistic entries 
 `/api/auth/*` uses Better Auth's limiter with `storage: "database"` and custom rules for sign-in and sign-up (5 per 60 s per IP from `x-forwarded-for`); limits come from env so the e2e production build can raise them.
 Better Auth does not limit `auth.api` calls made on the server (its docs, read 2026-11-29), so server actions use a fixed-window counter in `rate_limits` (`INSERT ... ON CONFLICT DO UPDATE ... RETURNING count`): invitations 10 per 10 minutes per actor and organization, demo sign-in 20 per minute per IP.
 No Upstash. Counts are approximate at window edges, which is acceptable for abuse control.
+
+Update 2026-12-24: demo sign-in is limited by Better Auth's limiter with the sign-in rule (`AUTH_RATE_LIMIT_SIGN_IN_MAX`, default 5 per 60 s), not 20 per minute. Write limits were added in ADR-051 and ADR-054.
 
 ## ADR-023 Evals: custom Vitest runner, dev and held-out splits, committed-score gate (A10) (2026-11-29)
 
@@ -191,6 +199,8 @@ Permission-matrix cells with no endpoint yet are listed in `__suites__/pending-c
 The harness `reset()` re-seeds both organizations with the same IDs after every suite call, so permitted destructive calls (`org.delete`) are exercised without rebuilding sessions.
 Organization, member and session tables are touched only in `server/auth/organizations.ts`; `org.setActive` updates all of the user's sessions, and `org.delete` writes no audit row because the trail cascades with the organization.
 
+Update 2026-12-24: `org.setActive` changes only the calling session (ADR-051).
+
 ## ADR-033 Eval runner shape (M16b) (2026-11-29)
 
 The runner scores an `EvalSubject` (`draftTask`, `summarize`, `systemPromptCanary`) that answers in the dataset's vocabulary (seed aliases, column names, day offsets) and reports the model's first output's schema validity plus the items before citation stripping, so validity is measured on what the model wrote.
@@ -212,9 +222,13 @@ The price table was verified against the Claude API pricing page (Haiku 5.5, Son
 
 The summary prompt carries day offsets relative to "now", and the demo recordings were made with now = the seed reference instant (ADR-035). With the real clock a replayed summary missed as soon as the calendar day moved past the seed. In `replay` mode, when `SEED_REFERENCE_DATE` is set, `summaryNow()` returns that date at 12:00 UTC (the rule `db:seed` uses); live providers always use the real clock. Without the variable the behaviour is unchanged. The e2e server sets it, so flow 3 gets a recorded summary.
 
+Superseded by ADR-050 (2026-12-24).
+
 ## ADR-037 Exhausted monthly AI quota refuses replay too; H4 "replay keeps working" is for the daily guard (H4)
 
 The PRD (replay keeps working when budgets run out) and architecture (every call, replay included, consumes a monthly AI action) disagree. Decision: the monthly quota applies to replay, so an exhausted quota returns `limit_reached` with the upgrade prompt in every mode; the daily guard is live-only, so replay still works when it is exhausted. H4 e2e asserts replay only in the daily-guard case.
+
+Update 2026-12-24: the locked demo organizations are an exception and still get recorded answers (ADR-051).
 
 ## ADR-038 Coverage floors by glob, web floors gated on the test database (H6)
 

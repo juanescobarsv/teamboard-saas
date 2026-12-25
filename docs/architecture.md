@@ -1,12 +1,12 @@
 # TeamBoard architecture
 
-Stage B plan output, 2026-11-29. Source of truth for scope is `docs/prd.md`; decisions are in `docs/decisions.md` (ADR-012 to ADR-028); tasks are in `docs/plan.md`. The design shipped as v1.0.0; measured results are in `docs/build-log.md` and `docs/evals.md`, not in this file.
+Stage B plan output, 2026-11-29. Source of truth for scope is `docs/prd.md`; decisions are in `docs/decisions.md` (ADR-012 to ADR-054); tasks are in `docs/plan.md`. The design shipped as v1.0.0; measured results are in `docs/build-log.md` and `docs/evals.md`, not in this file.
 
 ## 1. Invariants
 
-1. **Tenant isolation, two layers.** Every tenant query runs through `server/repo` with an `OrgContext` derived from the session on the server (layer 1, explicit `organization_id` filter) inside a transaction whose `app.org_id` setting drives Postgres RLS (layer 2). A foreign ID is a 404. Each layer is tested with the other one disabled.
+1. **Tenant isolation, two layers.** Every query on a tenant table runs with an `OrgContext` derived from the session on the server (layer 1, an explicit `organization_id` filter, in `server/repo` or in the endpoint itself) inside a transaction whose `app.org_id` setting drives Postgres RLS (layer 2). A foreign ID is a 404. Each layer is tested with the other one disabled. The auth tables (organizations, members, invitations, sessions) have no RLS: for them the filter in `server/auth` is the only layer.
 2. **One permission matrix.** `packages/shared/permissions` is the only place that says which role may do what. The server pipeline checks it; the UI and Better Auth's role definitions are generated from it.
-3. **The log is the truth.** A board mutation, its `board_events` row and its `audit_events` row commit in one transaction. The realtime transport only says "look again".
+3. **The log is the truth.** A board mutation, its `board_events` row and its `audit_events` row commit in one transaction (creating or archiving a board writes only the audit row). The realtime transport only says "look again".
 4. **Webhooks are at-least-once, unordered and untrusted until verified.** Verify the raw body, dedupe by event ID, acknowledge, then process by re-fetching provider state.
 5. **No AI-only write path.** The model returns a draft or a summary; validated output is shown, and a confirmed draft goes through the same action as manual creation.
 6. **Synthetic and public.** The repository and the demo are public; the demo holds synthetic data only, labelled as such, with no external posting.
@@ -162,7 +162,7 @@ sequenceDiagram
   Note over H: invalid = 400, nothing persisted
   H->>P: resolve organization from the customer id (SECURITY DEFINER lookup)
   H->>P: one transaction, upsert webhook_events by event id and insert a job if new (requeue it if every attempt had failed)
-  H-->>F: 2xx (a duplicate delivery only bumps delivery_count)
+  H-->>F: 2xx (a duplicate of a processed event only bumps delivery_count)
   J->>P: claim due jobs FOR UPDATE SKIP LOCKED
   J->>P: BEGIN org-scoped, advisory lock per organization, lock the event row
   J->>V: re-fetch the current subscription
@@ -210,7 +210,7 @@ sequenceDiagram
 - NL creation: sentence up to 500 characters; result is a `TaskDraft` with `unresolved` fields; invalid output gets one repair retry, then a plain draft with the sentence as title.
 - Weekly summary: last 7 days, at most 300 events and 200 tasks (tasks touched in the window first, then open ones; either cut is flagged); counts (created, completed, overdue) come from SQL and are rendered by the app; the model emits JSON Lines and every line is validated and citation-checked before it is streamed as an NDJSON frame (`item`, `flag`, `counts`, `done`). No activity returns a fixed summary without a model call.
 - Quota: every call (replay included) consumes one monthly AI action; a used-up quota still allows replay on the shared demo organizations (ADR-051); only live providers consume the daily guard (`llm_daily_usage`, bucket `app` or `eval`). A guard refusal consumes no quota. The charge commits before the model is called and is given back when the call fails, so a slow model holds no lock and no connection (ADR-052).
-- One `ai_calls` row per request (tokens, latency, API-equivalent cost estimate from a dated price table constant) and one `@opentelemetry/api` span (no-op without an SDK).
+- One `ai_calls` row per draft request and per answered agent run or summary; one that fails before it answers writes none. The row holds tokens, latency and an API-equivalent cost estimate from a dated price table constant. Draft and summary calls also have one `@opentelemetry/api` span each (no-op without an SDK).
 
 ### 3e. MCP server (read-only, ADR-042 to ADR-044)
 
@@ -327,15 +327,18 @@ apps/web/
                            realtime-client.ts, auth-client.ts, seed-manifest.ts
     server/
       auth/                auth.ts, access-control.ts, tx-adapter.ts, org-context.ts, http-allowlist.ts,
-                           membership.ts, demo-plugin.ts
+                           membership.ts, organizations.ts, demo-plugin.ts
       kit/                 endpoint.ts, errors.ts, registry.ts, request-id.ts, audit.ts, limits.ts,
-                           rate-limit.ts, system-context.ts
+                           rate-limit.ts, write-limits.ts, client-network.ts, demo-guard.ts,
+                           system-context.ts
       endpoints/           <group>.ts, __cases__/<group>.cases.ts, __suites__/{harness,inventory,isolation,permissions}
-      repo/                boards.ts, tasks.ts, events.ts, audit.ts, billing.ts, summary.ts, mcp-reads.ts
+      repo/                boards.ts, tasks.ts, events.ts, audit.ts, billing.ts, summary.ts, ai-context.ts,
+                           mcp-reads.ts
       mcp/                 server.ts (createTeamboardMcp), recorder.ts, launch.ts, metrics.ts, untrusted.ts
-      realtime/            transport.ts, memory.ts, pg-tail.ts, index.ts, __suites__/convergence.test.ts
+      realtime/            transport.ts, memory.ts, pg-tail.ts, stream.ts, index.ts, __suites__/convergence.test.ts
       billing/             provider.ts, index.ts, fake/**, stripe.ts, webhook.ts, jobs.ts, processor.ts, __suites__/**
       ai/                  provider.ts, fake.ts, replay.ts, claude-cli.ts, budget.ts, calls.ts, aliases.ts,
+                           active.ts, charged.ts, record.ts, recorded-week.ts, agent/**,
                            nl-create.ts, summary.ts, citations.ts, prompts/**
       email/               provider.ts, outbox.ts
       observability/       otel.ts
@@ -348,19 +351,20 @@ packages/shared/src/       permissions.ts, roles.ts, errors.ts, plan-limits.ts, 
 
 Import boundaries (ESLint `no-restricted-imports`, checked again by the inventory test):
 
-| From                                                                                                   | May not import                                                                           |
-| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `src/app/**`, `src/components/**`                                                                      | `@/db/**`, `@/server/repo/**`, `@/server/kit/system-context` (pages call endpoints only) |
-| everything except `src/server/auth/**`, `src/db/seed/**`                                               | `@/db/schema/auth`                                                                       |
-| everything except `server/billing/**`, `server/ai/budget.ts`, `server/kit/rate-limit.ts`, `src/db/**`  | `@/db/schema/system`                                                                     |
-| everything except `server/billing/processor.ts`, `server/endpoints/{org,members}.ts`, `src/db/seed/**` | `systemOrgContext`                                                                       |
-| runtime code                                                                                           | `DATABASE_URL` (owner); only `scripts/**` and `src/db/migrate.ts` read it                |
+| From                                                                                                                           | May not import                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `src/app/**`, `src/components/**`                                                                                              | `@/db/**`, `@/server/repo/**`, `@/server/kit/system-context` (pages call endpoints only) |
+| everything except `src/server/auth/**`, `src/db/seed/**`                                                                       | `@/db/schema/auth`                                                                       |
+| everything except `server/billing/**`, `server/ai/budget.ts`, `server/kit/rate-limit.ts`, `src/db/**`                          | `@/db/schema/system`                                                                     |
+| everything except `server/billing/processor.ts`, `server/endpoints/{org,members}.ts`, `server/mcp/launch.ts`, `src/db/seed/**` | `systemOrgContext`                                                                       |
+| runtime code                                                                                                                   | `DATABASE_URL` (owner); only `scripts/**` and `src/db/migrate.ts` read it                |
 
 ## 6. Endpoint kit and inventory (ADR-025)
 
 ```ts
 type Access =
-  | { kind: "org"; permission: [Resource, Action] } // session + membership + matrix, runs in withOrgTx
+  // session + membership + matrix, runs in withOrgTx; with tx: "own" the handler opens its own
+  | { kind: "org"; permission: [Resource, Action]; tx?: "own" }
   | { kind: "user" } // session only: create org, switch org, accept invitation
   | { kind: "public"; auth: "signature" | "none" }; // webhook, health, auth handler
 
@@ -389,7 +393,7 @@ type ErrorCode =
   | "unavailable";
 ```
 
-Pipeline order is fixed: session, membership (`OrgContext`), Zod, `can()`, `withOrgTx`, handler. HTTP mapping for route handlers: 401, 404, 403, 400, 409, 409, 403, 429, 404, 503. Pages turn `not_found` and `forbidden` into `notFound()`.
+Pipeline order is fixed: session, membership (`OrgContext`), Zod, `can()`, `withOrgTx`, handler. Endpoints that call a model declare `tx: "own"`: the kit opens no transaction and the handler uses short ones before and after the call (ADR-052). HTTP mapping for route handlers: 401, 404, 403, 400, 409, 409, 403, 429, 404, 503. Pages turn `not_found` and `forbidden` into `notFound()`.
 
 Case files, one per endpoint group, so parallel tasks never share a file:
 
@@ -465,21 +469,21 @@ One `.env` at the repo root, loaded by `src/lib/root-env.ts`; validated lazily b
 
 ## 9. Testing strategy
 
-| Suite                                        | Where                                        | Proves                                                                                                             | Gates CI                  |
-| -------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| Shared unit                                  | `packages/shared/src/**/*.test.ts`           | permission matrix (every cell), reducer idempotence, ordering, SyncEngine rollback, plan and billing state mapping | yes                       |
-| DB catalog and RLS                           | `apps/web/src/db/__tests__`                  | table classes, policies, grants, 0 rows read or written without the right context                                  | yes                       |
-| Inventory, isolation (x2 roles), permissions | `server/endpoints/__suites__`                | every endpoint registered, 0 cross-tenant leaks, 4 roles x every endpoint                                          | yes                       |
-| Limits race                                  | members, boards and AI budget tests          | 20 concurrent creates at limit minus one, exactly 1 succeeds                                                       | yes                       |
-| Webhook idempotency, ordering, tamper        | `server/billing/__suites__`                  | 3 deliveries per event, 20+ shuffled orders, 400 on tamper                                                         | yes                       |
-| Billing contract                             | `server/billing/__suites__/contract.test.ts` | fake payloads vs SDK types and fixtures, 6 of 6                                                                    | yes                       |
-| Convergence                                  | `server/realtime/__suites__`                 | 2 clients, 200 interleaved mutations, forced disconnects, identical state                                          | yes                       |
-| AI validators and citation validity          | `server/ai/*.test.ts`                        | allowlist, citation stripping, repair and fallback                                                                 | yes                       |
-| Component tests                              | `src/components/**/*.test.tsx` (jsdom)       | role affordances, optimistic paint, rollback messages, sanitized markdown                                          | yes                       |
-| e2e, 3 flows                                 | `apps/web/e2e`                               | the three PRD flows with two or three browser contexts                                                             | yes (job `e2e`)           |
-| Evals check                                  | `apps/web/evals`                             | committed held-out scores at or above target, dataset hash matches, deterministic scorers on recordings            | yes (job `evals`)         |
-| Lighthouse, axe                              | Harden phase                                 | performance and accessibility budgets                                                                              | yes once added            |
-| Live LLM evals                               | local, `claude-cli`                          | NL accuracy, faithfulness, injection                                                                               | no; results are committed |
+| Suite                                        | Where                                        | Proves                                                                                                             | Gates CI                       |
+| -------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| Shared unit                                  | `packages/shared/src/**/*.test.ts`           | permission matrix (every cell), reducer idempotence, ordering, SyncEngine rollback, plan and billing state mapping | yes                            |
+| DB catalog and RLS                           | `apps/web/src/db/__tests__`                  | table classes, policies, grants, 0 rows read or written without the right context                                  | yes                            |
+| Inventory, isolation (x2 roles), permissions | `server/endpoints/__suites__`                | every endpoint registered, 0 cross-tenant leaks, 4 roles x every endpoint                                          | yes                            |
+| Limits race                                  | members, boards and AI budget tests          | 20 concurrent creates at limit minus one, exactly 1 succeeds                                                       | yes                            |
+| Webhook idempotency, ordering, tamper        | `server/billing/__suites__`                  | 3 deliveries per event, 20+ shuffled orders, 400 on tamper                                                         | yes                            |
+| Billing contract                             | `server/billing/__suites__/contract.test.ts` | fake payloads vs SDK types and fixtures, 6 of 6                                                                    | yes                            |
+| Convergence                                  | `server/realtime/__suites__`                 | 2 clients, 200 interleaved mutations, forced disconnects, identical state                                          | yes                            |
+| AI validators and citation validity          | `server/ai/*.test.ts`                        | allowlist, citation stripping, repair and fallback                                                                 | yes                            |
+| Component tests                              | `src/components/**/*.test.tsx` (jsdom)       | role affordances, optimistic paint, rollback messages, sanitized markdown                                          | yes                            |
+| e2e, 3 flows                                 | `apps/web/e2e`                               | the three PRD flows with two or three browser contexts                                                             | yes (job `e2e`)                |
+| Evals check                                  | `apps/web/evals`                             | committed held-out scores at or above target, dataset hash matches, deterministic scorers on recordings            | yes (job `evals`)              |
+| Lighthouse, axe                              | Harden phase                                 | performance and accessibility budgets                                                                              | yes (jobs `lighthouse`, `e2e`) |
+| Live LLM evals                               | local, `claude-cli`                          | NL accuracy, faithfulness, injection                                                                               | no; results are committed      |
 
 Wall-clock numbers (realtime p95, webhook acknowledge p95, replay p95, optimistic paint) are measured and reported; CI asserts a generous bound (2 to 3 times the target) so the gate does not flake, and the real number goes to `docs/build-log.md` and the README.
 
@@ -497,20 +501,24 @@ Wall-clock numbers (realtime p95, webhook acknowledge p95, replay p95, optimisti
 
 ## 11. Decision index
 
-| Topic                                                                | ADR           |
-| -------------------------------------------------------------------- | ------------- |
-| Realtime transport, per-board sequence                               | 012, 013      |
-| Auth, organizations, Better Auth HTTP allowlist, transaction binding | 014           |
-| RLS, driver, pooling, roles, table classes                           | 015           |
-| Stripe scope, webhook processing, fake delivery                      | 016, 017, 018 |
-| Demo sign-in                                                         | 019           |
-| Plan limits and plan state                                           | 020           |
-| Drag and drop, ordering, client data layer                           | 021           |
-| Rate limiting                                                        | 022           |
-| Evals                                                                | 023           |
-| Observability, route handlers                                        | 024           |
-| Endpoint kit and inventory                                           | 025           |
-| Plan size and A12 cuts                                               | 026           |
-| AI guardrails                                                        | 027           |
-| MCP server: transport, read-only, org binding                        | 042, 043, 044 |
-| Test and seed database safety, frozen files                          | 028           |
+| Topic                                                                | ADR                |
+| -------------------------------------------------------------------- | ------------------ |
+| Realtime transport, per-board sequence                               | 012, 013           |
+| Auth, organizations, Better Auth HTTP allowlist, transaction binding | 014                |
+| RLS, driver, pooling, roles, table classes                           | 015                |
+| Stripe scope, webhook processing, fake delivery                      | 016, 017, 018      |
+| Demo sign-in                                                         | 019                |
+| Plan limits and plan state                                           | 020                |
+| Drag and drop, ordering, client data layer                           | 021                |
+| Rate limiting                                                        | 022                |
+| Evals                                                                | 023                |
+| Observability, route handlers                                        | 024                |
+| Endpoint kit and inventory                                           | 025                |
+| Plan size and A12 cuts                                               | 026                |
+| AI guardrails                                                        | 027                |
+| MCP server: transport, read-only, org binding                        | 042, 043, 044      |
+| Test and seed database safety, frozen files                          | 028                |
+| Agent runner, triage approval, evidence, agent evals                 | 045 to 048         |
+| Public demo: locks, recorded summary, write limits                   | 049, 050, 051, 054 |
+| AI charging without an open transaction                              | 052                |
+| Member removal as board events                                       | 053                |
