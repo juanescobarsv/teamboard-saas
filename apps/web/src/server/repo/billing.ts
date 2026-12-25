@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { OrgTx, Tx } from "@/db/tx";
 import { billingCustomers, subscriptions, webhookEvents } from "@/db/schema/tenant";
 
@@ -85,6 +85,15 @@ export async function markWebhookEventFailed(
     .update(webhookEvents)
     .set({ status: terminal ? "failed" : "received", attempts, lastError })
     .where(and(eq(webhookEvents.id, id), sql`${webhookEvents.status} <> 'processed'`));
+}
+
+/** Back to "retrying" for events whose jobs were queued again; the last error stays visible. */
+export async function reopenWebhookEvents(tx: OrgTx, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await tx
+    .update(webhookEvents)
+    .set({ status: "received", attempts: 0 })
+    .where(and(inArray(webhookEvents.id, ids), eq(webhookEvents.status, "failed")));
 }
 
 export async function getSubscriptionRow(tx: OrgTx): Promise<SubscriptionRow | null> {

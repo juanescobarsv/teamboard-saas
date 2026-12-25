@@ -216,6 +216,23 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
     expect((await sub()).plan).toBe("pro");
   });
 
+  it("retryJobs runs jobs that ran out of attempts, of the caller's organization only", async () => {
+    const start = await ok<{ sessionId: string }>(startCheckout.run(await owner(), {}));
+    await ok(completeFakeCheckout.run(await owner(), { sessionId: start.sessionId }));
+    await w.db.owner.db.execute(sql`update jobs set status = 'failed', attempts = max_attempts`);
+    await w.db.owner.db.execute(
+      sql`update webhook_events set status = 'failed', attempts = 5 where organization_id = ${w.a.id}`,
+    );
+    await w.db.owner.db.execute(sql`insert into jobs (id, kind, organization_id, ref_id, status, attempts)
+      values ('job-b', 'billing.webhook', ${w.b.id}, ${w.b.webhookEvent.id}, 'failed', 5)`);
+    await ok(retryJobs.run(await owner(), {}));
+    await settleBackground();
+    expect((await sub()).plan).toBe("pro");
+    const left = await w.db.owner.db.execute(sql`select id from jobs where status = 'failed'`);
+    expect(left.rows).toEqual([{ id: "job-b" }]);
+    await w.db.owner.db.execute(sql`delete from jobs where id = 'job-b'`);
+  });
+
   it("six concurrent startCheckout calls all settle (a starved pool fails fast instead of hanging)", async () => {
     const ctx = await owner();
     const results = await Promise.all(Array.from({ length: 6 }, () => startCheckout.run(ctx, {})));

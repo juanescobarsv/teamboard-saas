@@ -8,7 +8,7 @@ import { getEnv } from "@/lib/env";
 import type { OrgContext } from "@/server/auth/org-context";
 import { getBillingProvider, getFakeBilling } from "@/server/billing";
 import { scheduleBackground } from "@/server/billing/jobs";
-import { drainBillingJobs } from "@/server/billing/processor";
+import { drainBillingJobs, requeueFailedEvents } from "@/server/billing/processor";
 import { writeAudit } from "@/server/kit/audit";
 import { defineAction, defineQuery } from "@/server/kit/endpoint";
 import { countActiveBoards, organizationPlan } from "@/server/repo/boards";
@@ -263,14 +263,15 @@ export const redeliver = defineAction({
   },
 });
 
-/** Runs every due billing job (the "Retry" button; also what the next webhook would do). */
+/** The "Retry" button: requeues this organization's failed events, then runs every due billing job. */
 export const retryJobs = defineAction({
   id: "billing.retryJobs",
   access: { kind: "org", permission: ["billing", "manage"] },
   input: Empty,
   // The drain takes its own connections, so it starts only after this transaction has committed
   // and released its own (never hold a pooled connection while waiting for another).
-  handler: async (_ctx, _tx, _input, meta) => {
+  handler: async (_ctx, tx, _input, meta) => {
+    await requeueFailedEvents(tx);
     meta.afterCommit(() => scheduleBackground(() => drainBillingJobs()));
     return { scheduled: true as const };
   },
