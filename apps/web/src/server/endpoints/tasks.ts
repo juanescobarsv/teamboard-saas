@@ -282,23 +282,24 @@ export const move = defineAction({
     }
     const afterIdx = input.afterId ? indexOf(input.afterId) : null;
     const beforeIdx = input.beforeId ? indexOf(input.beforeId) : null;
+    const at = (i: number) => siblings[i]!.position;
+    if (afterIdx !== null && beforeIdx !== null && at(afterIdx) >= at(beforeIdx)) {
+      throw new Conflict("the neighbours are no longer in this order");
+    }
+    // The caller's neighbours may no longer be adjacent (a concurrent move landed between them), so
+    // the other end is always the current next position. The midpoint of the two given neighbours
+    // would be the key that move already took.
     let lo: string | null;
     let hi: string | null;
-    if (afterIdx !== null && beforeIdx !== null) {
-      lo = siblings[afterIdx]!.position;
-      hi = siblings[beforeIdx]!.position;
-    } else if (afterIdx !== null) {
-      lo = siblings[afterIdx]!.position;
-      hi = siblings[afterIdx + 1]?.position ?? null;
+    if (afterIdx !== null) {
+      lo = at(afterIdx);
+      hi = siblings.find((s) => s.position > lo!)?.position ?? null;
     } else if (beforeIdx !== null) {
-      lo = siblings[beforeIdx - 1]?.position ?? null;
-      hi = siblings[beforeIdx]!.position;
+      hi = at(beforeIdx);
+      lo = siblings.findLast((s) => s.position < hi!)?.position ?? null;
     } else {
       lo = siblings.at(-1)?.position ?? null;
       hi = null;
-    }
-    if (lo !== null && hi !== null && lo >= hi) {
-      throw new Conflict("the neighbours are no longer in this order");
     }
     const position = keyBetween(lo, hi);
 

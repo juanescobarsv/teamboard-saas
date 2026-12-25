@@ -239,3 +239,4 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 ## 2026-12-24 Demo hardening
 
 - Shared demo users keep their seeded memberships, the active organization is per session, creation and AI calls are rate limited, and recorded answers on the seeded organizations stay available when the quota is used up (ADR-051).
+- `tasks.move`: concurrent moves between the same two neighbours no longer get the same position. The free end is now always the current next position in the column, not the caller's possibly outdated neighbour.
