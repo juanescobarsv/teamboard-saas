@@ -14,9 +14,18 @@ type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ email?: string | string[] }>;
 
 const BLOCKED = {
-  expired: { title: "This invitation has expired", text: "Invitations last 48 hours. Ask an admin to send a new one." },
-  revoked: { title: "This invitation was revoked", text: "An admin cancelled it. Ask them for a new invitation if this is a mistake." },
-  accepted: { title: "This invitation was already used", text: "You can open your boards from the app." },
+  expired: {
+    title: "This invitation has expired",
+    text: "Invitations last 48 hours. Ask an admin to send a new one.",
+  },
+  revoked: {
+    title: "This invitation was revoked",
+    text: "An admin cancelled it. Ask them for a new invitation if this is a mistake.",
+  },
+  accepted: {
+    title: "This invitation was already used",
+    text: "You can open your boards from the app.",
+  },
 } as const;
 
 /**
@@ -24,7 +33,13 @@ const BLOCKED = {
  * prefilled. A signed-in user whose address differs (or an unknown ID) sees one designed "wrong
  * account" state: the server answers `not_found` for both, so nothing leaks about the invitation.
  */
-export default async function AcceptInvitePage({ params, searchParams }: { params: Params; searchParams?: SearchParams }) {
+export default async function AcceptInvitePage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams?: SearchParams;
+}) {
   const { id } = await params;
   const sp = (await searchParams) ?? {};
   const { user } = await resolveSessionContexts();
@@ -46,10 +61,13 @@ export default async function AcceptInvitePage({ params, searchParams }: { param
         }
       >
         <p data-testid="invite-wrong-account" className="text-[13px] text-text-2">
-          The invitation does not exist or was sent to a different address. Sign out and sign in with the invited address, or ask
-          for a new invitation.
+          The invitation does not exist or was sent to a different address. Sign out and sign in
+          with the invited address, or ask for a new invitation.
         </p>
-        <Link href={`/sign-in${authQuery(acceptInvitePath(id))}`} className="text-[13px] text-accent underline underline-offset-2">
+        <Link
+          href={`/sign-in${authQuery(acceptInvitePath(id))}`}
+          className="text-[13px] text-accent underline underline-offset-2"
+        >
           Use a different account
         </Link>
       </AuthCard>
@@ -71,7 +89,10 @@ export default async function AcceptInvitePage({ params, searchParams }: { param
     );
   }
   return (
-    <AuthCard title={`Join ${inv.organizationName}`} description={`You were invited as ${ROLE_LABEL[inv.role]}.`}>
+    <AuthCard
+      title={`Join ${inv.organizationName}`}
+      description={`You were invited as ${ROLE_LABEL[inv.role]}.`}
+    >
       <AcceptButton invitationId={inv.id} />
     </AuthCard>
   );

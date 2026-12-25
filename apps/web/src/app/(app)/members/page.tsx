@@ -22,10 +22,13 @@ export default async function MembersPage() {
     wantsInvitations ? listInvitations.run(ctx, {}) : Promise.resolve(null),
   ]);
   for (const res of [members, org, invitations]) {
-    if (res && !res.ok && (res.error.code === "forbidden" || res.error.code === "not_found")) notFound();
+    if (res && !res.ok && (res.error.code === "forbidden" || res.error.code === "not_found"))
+      notFound();
   }
   if (!members.ok || !org.ok || (invitations && !invitations.ok)) {
-    return <ErrorState title="Members could not be loaded" description="Reload the page to try again." />;
+    return (
+      <ErrorState title="Members could not be loaded" description="Reload the page to try again." />
+    );
   }
   const pending = invitations?.ok ? invitations.data : [];
   return (
@@ -36,7 +39,11 @@ export default async function MembersPage() {
       members={members.data}
       demoLocked={isLockedDemoOrg(ctx.organizationId)}
       invitations={pending}
-      seats={{ used: members.data.length + pending.length, limit: PLAN_LIMITS[org.data.plan].seats, plan: org.data.plan }}
+      seats={{
+        used: members.data.length + pending.length,
+        limit: PLAN_LIMITS[org.data.plan].seats,
+        plan: org.data.plan,
+      }}
     />
   );
 }

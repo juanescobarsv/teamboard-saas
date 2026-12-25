@@ -19,7 +19,10 @@ export default async function SignUpPage({ searchParams }: { searchParams?: Sear
       footer={
         <>
           Already have an account?{" "}
-          <Link href={`/sign-in${authQuery(next, email)}`} className="text-accent underline underline-offset-2">
+          <Link
+            href={`/sign-in${authQuery(next, email)}`}
+            className="text-accent underline underline-offset-2"
+          >
             Sign in
           </Link>
         </>

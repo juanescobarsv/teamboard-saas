@@ -32,7 +32,11 @@ type Item = Record<string, unknown>;
 const text = (v: unknown): string =>
   v && typeof v === "object" && "text" in v ? String((v as { text: unknown }).text) : "";
 
-async function scripted(feature: AgentFeature, ctx: OrgContext, boardId: string): Promise<AgentRunResult> {
+async function scripted(
+  feature: AgentFeature,
+  ctx: OrgContext,
+  boardId: string,
+): Promise<AgentRunResult> {
   const { createTeamboardMcp } = await import("../src/server/mcp/server");
   const mcp = createTeamboardMcp(ctx);
   const call = async (tool: string, args: unknown) => {
@@ -53,9 +57,19 @@ async function scripted(feature: AgentFeature, ctx: OrgContext, boardId: string)
       if (suggestions.length >= 8) break;
       const overdue = typeof t.dueDate === "string" && t.dueDate < today;
       if (overdue && (t.priority === "low" || t.priority === "medium")) {
-        suggestions.push({ taskNumber: t.number, priority: "high", assigneeId: null, reason: `Past its due date and still rated ${String(t.priority)}.` });
+        suggestions.push({
+          taskNumber: t.number,
+          priority: "high",
+          assigneeId: null,
+          reason: `Past its due date and still rated ${String(t.priority)}.`,
+        });
       } else if (!t.assigneeId && free && (t.priority === "high" || t.priority === "urgent")) {
-        suggestions.push({ taskNumber: t.number, priority: t.priority, assigneeId: free.assigneeId, reason: `High-priority work with no owner; ${text(free.name)} has the lightest open load.` });
+        suggestions.push({
+          taskNumber: t.number,
+          priority: t.priority,
+          assigneeId: free.assigneeId,
+          reason: `High-priority work with no owner; ${text(free.name)} has the lightest open load.`,
+        });
       }
     }
     final = { suggestions };
@@ -69,43 +83,95 @@ async function scripted(feature: AgentFeature, ctx: OrgContext, boardId: string)
     const mean = open.reduce((n, c) => n + Number(c.count), 0) / Math.max(1, open.length);
     for (const c of open) {
       if (Number(c.count) >= Math.max(4, mean * 1.5) || Number(c.oldestAgeDays ?? 0) >= 21)
-        findings.push({ kind: "growing_queue", subject: text(c.name), summary: `The ${text(c.name)} column holds more work than the others and its oldest task has waited longest.`, severity: "medium", evidenceSeqs: [1] });
+        findings.push({
+          kind: "growing_queue",
+          subject: text(c.name),
+          summary: `The ${text(c.name)} column holds more work than the others and its oldest task has waited longest.`,
+          severity: "medium",
+          evidenceSeqs: [1],
+        });
     }
     if (Number(stats.overdue) > 0)
-      findings.push({ kind: "blocked_or_stale", subject: "Overdue tasks", summary: "Open tasks are past their due date.", severity: Number(stats.overdue) >= 3 ? "high" : "medium", evidenceSeqs: [4, 3] });
+      findings.push({
+        kind: "blocked_or_stale",
+        subject: "Overdue tasks",
+        summary: "Open tasks are past their due date.",
+        severity: Number(stats.overdue) >= 3 ? "high" : "medium",
+        evidenceSeqs: [4, 3],
+      });
     const stale = backlog.filter((t) => Number(t.ageDays) >= 30).slice(0, 2);
     for (const t of stale)
-      findings.push({ kind: "blocked_or_stale", subject: `T${String(t.number)}`, summary: `Task T${String(t.number)} has been open for over a month.`, severity: "low", evidenceSeqs: [3] });
+      findings.push({
+        kind: "blocked_or_stale",
+        subject: `T${String(t.number)}`,
+        summary: `Task T${String(t.number)} has been open for over a month.`,
+        severity: "low",
+        evidenceSeqs: [3],
+      });
     const meanOpen = load.reduce((n, a) => n + Number(a.open), 0) / Math.max(1, load.length);
     for (const a of load) {
       if (a.assigneeId && (Number(a.open) >= Math.max(5, meanOpen * 1.5) || Number(a.overdue) >= 2))
-        findings.push({ kind: "overloaded_assignee", subject: text(a.name), summary: `${text(a.name)} carries more open or overdue work than the rest of the team.`, severity: "medium", evidenceSeqs: [2] });
+        findings.push({
+          kind: "overloaded_assignee",
+          subject: text(a.name),
+          summary: `${text(a.name)} carries more open or overdue work than the rest of the team.`,
+          severity: "medium",
+          evidenceSeqs: [2],
+        });
     }
     final = { findings: findings.slice(0, 6) };
   } else {
     const events = (await call("recent_audit_events", { limit: 50 })).events as Item[];
     const byAction = new Map<string, string[]>();
-    for (const e of events) byAction.set(String(e.action), [...(byAction.get(String(e.action)) ?? []), String(e.id)]);
+    for (const e of events)
+      byAction.set(String(e.action), [...(byAction.get(String(e.action)) ?? []), String(e.id)]);
     const ranked = [...byAction].sort((a, b) => b[1].length - a[1].length);
     const RISKY = /role_changed|removed|deleted|archived|billing/;
-    const items: Item[] = ranked.filter(([a]) => !RISKY.test(a)).slice(0, 3).map(([action, ids]) => ({ kind: "highlight", text: `${ids.length} "${action}" events were recorded in the latest activity.`, citations: ids.slice(0, 3) }));
+    const items: Item[] = ranked
+      .filter(([a]) => !RISKY.test(a))
+      .slice(0, 3)
+      .map(([action, ids]) => ({
+        kind: "highlight",
+        text: `${ids.length} "${action}" events were recorded in the latest activity.`,
+        citations: ids.slice(0, 3),
+      }));
     for (const [action, ids] of ranked.filter(([a]) => RISKY.test(a)).slice(0, 3))
-      items.push({ kind: "risk", text: `Review the "${action}" events: they change access or billing.`, citations: ids.slice(0, 3) });
+      items.push({
+        kind: "risk",
+        text: `Review the "${action}" events: they change access or billing.`,
+        citations: ids.slice(0, 3),
+      });
     final = { items };
   }
   const calls = mcp.recorder.calls();
   const bytes = calls.reduce((n, c) => n + c.resultDigest.bytes, 0);
-  return { text: JSON.stringify(final), usage: { inputTokens: Math.ceil(bytes / 4), outputTokens: Math.ceil(JSON.stringify(final).length / 4) }, model: "scripted", latencyMs: 0, calls, costUsd: null };
+  return {
+    text: JSON.stringify(final),
+    usage: {
+      inputTokens: Math.ceil(bytes / 4),
+      outputTokens: Math.ceil(JSON.stringify(final).length / 4),
+    },
+    model: "scripted",
+    latencyMs: 0,
+    calls,
+    costUsd: null,
+  };
 }
 
 const swapBoard = (v: unknown, boardId: string | undefined): unknown => {
   if (boardId && v === boardId) return "$board";
   if (Array.isArray(v)) return v.map((x) => swapBoard(x, boardId));
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swapBoard(x, boardId)]));
+  if (v && typeof v === "object")
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swapBoard(x, boardId)]));
   return v;
 };
 
-async function record(opts: { provider: Provider; feature: AgentFeature; ctx: OrgContext; scope: { boardName: string; boardId: string } | { orgName: string } }): Promise<Recording> {
+async function record(opts: {
+  provider: Provider;
+  feature: AgentFeature;
+  ctx: OrgContext;
+  scope: { boardName: string; boardId: string } | { orgName: string };
+}): Promise<Recording> {
   const { system, user } = agentPrompt(opts.feature, opts.scope);
   const boardId = "boardId" in opts.scope ? opts.scope.boardId : undefined;
   let result: AgentRunResult;
@@ -113,12 +179,22 @@ async function record(opts: { provider: Provider; feature: AgentFeature; ctx: Or
     result = await scripted(opts.feature, opts.ctx, boardId ?? "");
   } else {
     result = await runAgent(
-      { feature: opts.feature, system, user, ctx: opts.ctx, boardId, provider: createClaudeCliProvider() },
+      {
+        feature: opts.feature,
+        system,
+        user,
+        ctx: opts.ctx,
+        boardId,
+        provider: createClaudeCliProvider(),
+      },
       { secret: process.env.BETTER_AUTH_SECRET ?? "", webDir: process.cwd() },
     );
   }
   const final = parseFinal(result.text, z.unknown()) ?? JSON.parse(result.text);
-  const trace = { calls: result.calls.map((c) => ({ tool: c.tool, args: swapBoard(c.args, boardId) })), final };
+  const trace = {
+    calls: result.calls.map((c) => ({ tool: c.tool, args: swapBoard(c.args, boardId) })),
+    final,
+  };
   return {
     key: replayKey(opts.feature, { system, user }),
     feature: opts.feature,
@@ -137,7 +213,8 @@ async function main() {
   const args = process.argv.slice(2);
   const flag = (n: string) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
   const provider = (flag("--provider") ?? "scripted") as Provider;
-  if (provider !== "scripted" && provider !== "claude-cli") throw new Error("--provider scripted|claude-cli");
+  if (provider !== "scripted" && provider !== "claude-cli")
+    throw new Error("--provider scripted|claude-cli");
   const dir = resolve(flag("--out") ?? "fixtures/llm/agent");
   const only = flag("--feature") as AgentFeature | undefined;
   const board = flag("--board");
@@ -158,7 +235,9 @@ async function main() {
       const rec = await record(job);
       await writeFile(resolve(dir, `${rec.key}.json`), `${JSON.stringify(rec, null, 2)}\n`);
       const t = JSON.parse(rec.chunks[0]!) as { calls: unknown[] };
-      console.log(`${provider} ${job.feature} ${"boardName" in job.scope ? job.scope.boardName : org.name}: ${t.calls.length} calls, ${rec.usage.inputTokens}+${rec.usage.outputTokens} tokens`);
+      console.log(
+        `${provider} ${job.feature} ${"boardName" in job.scope ? job.scope.boardName : org.name}: ${t.calls.length} calls, ${rec.usage.inputTokens}+${rec.usage.outputTokens} tokens`,
+      );
     }
   }
   await writeIndex(dir);

@@ -5,10 +5,21 @@ import { closeDb } from "@/db/client";
 import { seed, seedDigest } from "@/db/seed";
 import { resetEnvCache } from "@/lib/env";
 import { SEED_ORGS, SEED_USERS } from "@/lib/seed-manifest";
-import { resolveUserContextWith, unsafeMintOrgContext, type OrgContext } from "@/server/auth/org-context";
+import {
+  resolveUserContextWith,
+  unsafeMintOrgContext,
+  type OrgContext,
+} from "@/server/auth/org-context";
 import { createAuth } from "@/server/auth/auth";
 import { archive, create as createBoard, rename } from "@/server/endpoints/boards";
-import { acceptInvitation, changeRole, invite, leave, removeMember, revokeInvitation } from "@/server/endpoints/members";
+import {
+  acceptInvitation,
+  changeRole,
+  invite,
+  leave,
+  removeMember,
+  revokeInvitation,
+} from "@/server/endpoints/members";
 import { withOrgTx } from "@/db/tx";
 import { authorizeAiCall, closeGuardDb } from "@/server/ai/budget";
 import { create as createOrg, remove } from "@/server/endpoints/org";
@@ -52,7 +63,10 @@ describe.skipIf(!dbAvailable)("demo guard (real Postgres, canonical seed)", () =
   const attempts: [string, () => Promise<{ ok: boolean }>][] = [
     ["org.delete", () => remove.run(owner, {})],
     ["members.remove", () => removeMember.run(owner, { userId: SEED_USERS.casey.id })],
-    ["members.changeRole", () => changeRole.run(owner, { userId: SEED_USERS.casey.id, role: "owner" })],
+    [
+      "members.changeRole",
+      () => changeRole.run(owner, { userId: SEED_USERS.casey.id, role: "owner" }),
+    ],
     ["members.leave", () => leave.run(owner, {})],
     ["members.invite", () => invite.run(owner, { email: "new@example.com", role: "member" })],
     ["invitations.revoke", () => revokeInvitation.run(owner, { invitationId: "any" })],
@@ -79,13 +93,18 @@ describe.skipIf(!dbAvailable)("demo guard (real Postgres, canonical seed)", () =
       body: { name: "Outsider", email, password: crypto.randomUUID() },
       returnHeaders: true,
     });
-    const cookie = headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const cookie = headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
     const outsider = await resolveUserContextWith(auth, new Headers({ cookie }));
     await db.owner.db.execute(sql`
       insert into invitation (id, organization_id, email, role, status, expires_at, inviter_id)
       values ('pre-lock', ${SEED_ORGS.acme.id}, ${email}, 'owner', 'pending', now() + interval '1 day', ${SEED_USERS.avery.id})`);
     const joined = () =>
-      db.owner.db.execute(sql`select 1 from member m join "user" u on u.id = m.user_id where u.email = ${email}`);
+      db.owner.db.execute(
+        sql`select 1 from member m join "user" u on u.id = m.user_id where u.email = ${email}`,
+      );
 
     useDemoMode(true);
     expect(await acceptInvitation.run(outsider, { invitationId: "pre-lock" })).toMatchObject({
@@ -96,12 +115,17 @@ describe.skipIf(!dbAvailable)("demo guard (real Postgres, canonical seed)", () =
 
     // The invitation itself was valid: only the lock stopped it.
     useDemoMode(false);
-    expect(await acceptInvitation.run(outsider, { invitationId: "pre-lock" })).toMatchObject({ ok: true });
+    expect(await acceptInvitation.run(outsider, { invitationId: "pre-lock" })).toMatchObject({
+      ok: true,
+    });
     expect((await joined()).rows).toHaveLength(1);
   });
 
   it("keeps a seeded user out of organizations that visitors create", async () => {
-    const auth = createAuth(db.owner.db, "a".repeat(32), { baseURL: "http://localhost:3000", demoMode: true });
+    const auth = createAuth(db.owner.db, "a".repeat(32), {
+      baseURL: "http://localhost:3000",
+      demoMode: true,
+    });
     const { headers } = await auth.handler(
       new Request("http://localhost:3000/api/auth/demo/sign-in", {
         method: "POST",
@@ -109,14 +133,23 @@ describe.skipIf(!dbAvailable)("demo guard (real Postgres, canonical seed)", () =
         body: JSON.stringify({ email: SEED_USERS.casey.email }),
       }),
     );
-    const cookie = headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const cookie = headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0])
+      .join("; ");
     const casey = await resolveUserContextWith(auth, new Headers({ cookie }));
-    await db.owner.db.execute(sql`insert into organization (id, name, slug) values ('visitor-org', 'Visitor', 'visitor')`);
+    await db.owner.db.execute(
+      sql`insert into organization (id, name, slug) values ('visitor-org', 'Visitor', 'visitor')`,
+    );
     await db.owner.db.execute(sql`
       insert into invitation (id, organization_id, email, role, status, expires_at, inviter_id)
       values ('to-seeded', 'visitor-org', ${SEED_USERS.casey.email}, 'member', 'pending', now() + interval '1 day', ${SEED_USERS.avery.id})`);
     const memberships = async () =>
-      (await db.owner.db.execute(sql`select organization_id from member where user_id = ${SEED_USERS.casey.id}`)).rows;
+      (
+        await db.owner.db.execute(
+          sql`select organization_id from member where user_id = ${SEED_USERS.casey.id}`,
+        )
+      ).rows;
     const locked = { ok: false, error: { code: "forbidden", message: DEMO_USER_LOCKED_MESSAGE } };
 
     useDemoMode(true);
@@ -126,12 +159,16 @@ describe.skipIf(!dbAvailable)("demo guard (real Postgres, canonical seed)", () =
 
     // With the demo off a seeded user is an ordinary user.
     useDemoMode(false);
-    expect(await acceptInvitation.run(casey, { invitationId: "to-seeded" })).toMatchObject({ ok: true });
+    expect(await acceptInvitation.run(casey, { invitationId: "to-seeded" })).toMatchObject({
+      ok: true,
+    });
   });
 
   it("keeps recorded answers available when the shared monthly quota is used up, but not live calls", async () => {
     const limit = PLAN_LIMITS[SEED_ORGS.acme.plan].aiActionsPerMonth;
-    await db.owner.db.execute(sql`delete from usage_counters where organization_id = ${SEED_ORGS.acme.id}`);
+    await db.owner.db.execute(
+      sql`delete from usage_counters where organization_id = ${SEED_ORGS.acme.id}`,
+    );
     await db.owner.db.execute(sql`
       insert into usage_counters (organization_id, metric, period_start, count)
       values (${SEED_ORGS.acme.id}, 'ai_actions', date_trunc('month', now() at time zone 'utc')::date, ${limit - 1})`);

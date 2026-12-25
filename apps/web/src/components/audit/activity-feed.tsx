@@ -15,12 +15,20 @@ export function ActivityFeed({ events, names }: ActivityFeedProps) {
       ) : (
         <ol className="divide-y divide-border">
           {events.map((e) => (
-            <li key={e.id} className="flex flex-col gap-0.5 px-3 py-2 text-[13px]" data-testid="activity-item">
+            <li
+              key={e.id}
+              className="flex flex-col gap-0.5 px-3 py-2 text-[13px]"
+              data-testid="activity-item"
+            >
               <span className="text-text">
-                <span className="font-medium">{actorLabel(e, names)}</span> {actionLabel(e.action).toLowerCase()}
+                <span className="font-medium">{actorLabel(e, names)}</span>{" "}
+                {actionLabel(e.action).toLowerCase()}
               </span>
               <span className="truncate text-text-2">{summaryText(e.summary)}</span>
-              <time dateTime={e.createdAt} className="font-mono text-[11px] tabular-nums text-text-3">
+              <time
+                dateTime={e.createdAt}
+                className="font-mono text-[11px] tabular-nums text-text-3"
+              >
                 {stamp(e.createdAt)}
               </time>
             </li>

@@ -22,10 +22,15 @@ export function OnboardingForm() {
       if (!res.ok) {
         setFailure(
           res.error.code === "rate_limited"
-            ? { kind: "rate_limited", title: "Too many attempts", description: "Wait a few minutes, then try again." }
+            ? {
+                kind: "rate_limited",
+                title: "Too many attempts",
+                description: "Wait a few minutes, then try again.",
+              }
             : {
                 kind: "error",
-                title: res.error.code === "invalid_input" ? "Check the name" : "Something went wrong",
+                title:
+                  res.error.code === "invalid_input" ? "Check the name" : "Something went wrong",
                 description:
                   res.error.code === "invalid_input"
                     ? "Use 1 to 80 characters."
@@ -37,7 +42,11 @@ export function OnboardingForm() {
       router.push("/boards");
       router.refresh();
     } catch {
-      setFailure({ kind: "error", title: "Something went wrong", description: "Try again in a moment." });
+      setFailure({
+        kind: "error",
+        title: "Something went wrong",
+        description: "Try again in a moment.",
+      });
     } finally {
       setPending(false);
     }

@@ -34,9 +34,13 @@ describe("BoardList", () => {
 
   it("at the limit disables the button and shows the meter and an upgrade link to /billing", () => {
     render(<BoardList boards={boards} usage={{ used: 2, limit: 2, plan: "free" }} role="admin" />);
-    expect((screen.getByRole("button", { name: "New board" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "New board" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     expect(screen.getByText("2 / 2")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Upgrade your plan" }).getAttribute("href")).toBe("/billing");
+    expect(screen.getByRole("link", { name: "Upgrade your plan" }).getAttribute("href")).toBe(
+      "/billing",
+    );
   });
 
   it("shows an empty state when there are no boards", () => {

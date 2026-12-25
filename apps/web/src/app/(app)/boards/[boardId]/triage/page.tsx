@@ -17,7 +17,9 @@ export default async function TriagePage({ params }: { params: Promise<{ boardId
   if (!snap.ok) {
     const code = snap.error.code;
     if (code === "not_found" || code === "forbidden" || code === "invalid_input") notFound();
-    return <ErrorState title="Triage could not be loaded" description="Reload the page to try again." />;
+    return (
+      <ErrorState title="Triage could not be loaded" description="Reload the page to try again." />
+    );
   }
   const [usage, members] = await Promise.all([aiUsage.run(ctx, {}), listMembers.run(ctx, {})]);
   return (

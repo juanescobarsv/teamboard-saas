@@ -13,11 +13,11 @@ describe("describeAuthFailure", () => {
     expect(v.kind).toBe("error");
   });
   it("designs the bad-credentials and duplicate-email cases", () => {
-    expect(describeAuthFailure({ status: 401, code: "INVALID_EMAIL_OR_PASSWORD" }, "sign-in").title).toMatch(
-      /incorrect/,
-    );
-    expect(describeAuthFailure({ status: 422, code: "USER_ALREADY_EXISTS" }, "sign-up").title).toMatch(
-      /already/,
-    );
+    expect(
+      describeAuthFailure({ status: 401, code: "INVALID_EMAIL_OR_PASSWORD" }, "sign-in").title,
+    ).toMatch(/incorrect/);
+    expect(
+      describeAuthFailure({ status: 422, code: "USER_ALREADY_EXISTS" }, "sign-up").title,
+    ).toMatch(/already/);
   });
 });

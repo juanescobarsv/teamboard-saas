@@ -107,6 +107,7 @@
 - Held-out runs through `claude-cli` on 2026-11-30 (haiku 5.5 for NL, sonnet 5.5 for summary and judge), all PRD AI targets met: NL field match 0.997, schema-valid 100%, 0 invented assignees, unresolved flagged 0.947; summary faithfulness 0.988, citations 100%; injection 0/0/0; NL live p95 6.86 s; median cost $0.000425 (NL) and $0.008462 (summary). Details and limits in `docs/evals.md`.
 - Prompts tuned on dev only (NL date rules, weekday step; summary facts-only rules). Eval recordings (133) under `fixtures/llm/replay/evals/`; 16 demo recordings (6 curated sentences per org, 4 seeded weeks) with `CURATED_SENTENCES` updated. Price table verified and runs re-priced from recorded usage. CI job `evals`: `evals:check` (now required) and the replay test.
 - Out of scope, for T37: the app's summary replay hits only when `loadSummaryInput` uses the seed reference instant as `now` in replay mode.
+
 ## M19: T35 + T36 task dialog, drag and drop, keyboard
 
 - `TaskDialogHost` (create/edit, Zod-validated, only changed fields sent) and `Toolbar` replace the stubs; `c` and the "Create task" command register; every rollback toasts its own `ROLLBACK_MESSAGES` text and `stale` reloads the snapshot (`resetTo`).
@@ -116,11 +117,12 @@
 
 ### M18b (T37): AI UI
 
-  | M18b | T37 | task/m18b-ai-ui | pending | NL draft dialog (lazy), weekly summary page, two palette commands |
+| M18b | T37 | task/m18b-ai-ui | pending | NL draft dialog (lazy), weekly summary page, two palette commands |
 
 - `components/ai/`: `NlDraftDialog` (500-char counter, "AI: replay" label with curated sentences, editable preview, unresolved fields listed and left empty, confirm only through `BoardStore.dispatch` so `tasks.create` is the single write path), `FailureNotice` for replay_miss / limit_reached (upgrade link) / daily guard / unavailable, `SummaryView` (NDJSON frames rendered as they arrive, citations link to tasks, "n references removed", truncation notice, "recording" label, usage meter), `SafeText` (no raw HTML, no images, root-relative links only).
 - `AiHost` registers "Create task with AI" and "Weekly summary" (`ai:use`) on the command bus; mounted from `Board` through an optional `ai` prop, kept to one line in `board.tsx` to avoid colliding with PR #26.
 - New `ai.usage` query (`server/endpoints/ai-usage.ts` plus cases): `billing.overview` is owner/admin only, and the meter is for every role that can use AI. Not covered locally: DB suites skip without Postgres in this worktree.
+
 ## M20a: T38 e2e flow 1 (org-rbac)
 
 - `apps/web/e2e/org-rbac.spec.ts` + `e2e/helpers/org-rbac.ts`: three contexts. A signs up, creates an org and a board, invites B as member and copies the link from the clipboard; B opens it signed out, signs up with the prefilled address, accepts and lands on the board; A demotes B to viewer; B's still-open page submits a create and gets "You do not have permission to do that." with the card undone; after navigation B has no New task button and no drag handles; C (seeded Globex owner) gets the 404 page on the board URL; A's audit log lists invitation created, invitation accepted and member role changed.
@@ -174,6 +176,7 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
   - Specs that write to Globex cannot run concurrently with each other, hence one worker; use a free `E2E_PORT` when several checkouts share a machine (a server on the default port was killed mid-run once by something outside this branch).
 
 - **H1 fix: lighthouse board TBT flake.** CI lighthouse failed on board TBT 211-324 ms (200 budget); local production build shows 0-24 ms. Not heavy app code: runner CPU is about 1.5x slower by Lighthouse BenchmarkIndex and 3x slower on react-dom evaluation, amplified by the fixed 4x simulated slowdown. Fix per ADR-039 (warm-up, median of 5, host-calibrated CPU multiplier); budgets unchanged.
+
 ## Ship: production deploy (v1.0.0)
 
 - Vercel project `teamboard-saas` (root `apps/web`), production alias https://teamboard-saas-psi.vercel.app, Deployment Protection (`ssoProtection: all`) ON. The repo stays private. `scripts/verify-private.sh`: PASS (anonymous request redirected to Vercel login).
@@ -181,6 +184,7 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 - Smoke test, authenticated, through `vercel curl` (no bypass secret created): demo sign-in as the Acme owner, `/boards`, Q4 Launch snapshot and a task move all succeeded.
 - Realtime by hand, deployed, 15 moves: server-action response to event seen on the stream (`Accept: text/event-stream`): p50 107 ms, p95 402 ms, max 402 ms, 15 of 15 seen (target p95 1 s). Measured from outside through the Vercel CLI, so it is stream-seen minus action-response, not a browser write-to-visible time.
 - Cold demo path (sign-in plus first `/boards`, including CLI overhead): about 2.5 s plus 2.7 s, under the 10 s target. Prod was re-seeded after the smoke moves.
+
 ## Docs: README, case study (final)
 
 - README rewritten from the factory template (private and synthetic labels, verified 5-command run, product decisions, isolation matrix from the T05 suite output, Quality table from this log and docs/evals.md). `docs/case-study.md` added; `docs/evals.md` checked against the committed results (no change needed); `docs/architecture.md` header no longer says "design to be built". No demo GIF could be recorded, so `docs/demo-script.md` holds the script.
@@ -206,7 +210,6 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 - Added `apps/web/src/server/mcp/**`, `endpoints/mcp.ts` (6 `mcp.*` query endpoints), `repo/mcp-reads.ts`, `scripts/mcp-stdio.ts`; SDK `@modelcontextprotocol/sdk` pinned at 1.32.2. ADR-042 to ADR-044; architecture section 3e.
 - Tests: metrics, recorder, input-schema unit tests; a database suite (per-tool, isolation, injection with an obeying fake agent, SDK client over an in-memory transport, launch token). The tools join the inventory, isolation and permission suites through `__cases__/mcp.cases.ts`.
 - Next task (AI features) calls `createTeamboardMcp(ctx)`, `callTool` and `recorder.calls()`; `mintLaunchToken` and `mcpConfigFor` build the claude-cli `--mcp-config`.
-
 
 ## v2: AI triage, bottleneck detection and weekly audit summary on the MCP server
 

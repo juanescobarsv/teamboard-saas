@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { AGENT_MAX_TOOL_CALLS, type AgentFeature, type ToolEvidence } from "@teamboard/shared/agent";
+import {
+  AGENT_MAX_TOOL_CALLS,
+  type AgentFeature,
+  type ToolEvidence,
+} from "@teamboard/shared/agent";
 import { LLM_MODELS } from "@teamboard/shared/ai";
 import type { OrgContext } from "@/server/auth/org-context";
 import { mcpConfigFor, mintLaunchToken } from "@/server/mcp/launch";
@@ -58,7 +62,14 @@ export type CliAgentConfig = {
  * checked and recorded.
  */
 export const TraceSchema = z.object({
-  calls: z.array(z.object({ tool: z.string().min(1).max(80), args: z.record(z.string(), z.unknown()).default({}) })).max(50),
+  calls: z
+    .array(
+      z.object({
+        tool: z.string().min(1).max(80),
+        args: z.record(z.string(), z.unknown()).default({}),
+      }),
+    )
+    .max(50),
   final: z.unknown(),
 });
 export type Trace = z.infer<typeof TraceSchema>;
@@ -66,7 +77,8 @@ export type Trace = z.infer<typeof TraceSchema>;
 const withBoard = (value: unknown, boardId: string | undefined): unknown => {
   if (value === "$board") return boardId ?? "";
   if (Array.isArray(value)) return value.map((v) => withBoard(v, boardId));
-  if (isObj(value)) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withBoard(v, boardId)]));
+  if (isObj(value))
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withBoard(v, boardId)]));
   return value;
 };
 
@@ -171,11 +183,17 @@ const textOf = (content: unknown): unknown => {
 };
 
 /** Live path: `claude -p` with the stdio MCP server; tool calls are recorded from its event stream. */
-async function runCli(input: AgentRunInput, cap: number, cfg: CliAgentConfig): Promise<AgentRunResult> {
+async function runCli(
+  input: AgentRunInput,
+  cap: number,
+  cfg: CliAgentConfig,
+): Promise<AgentRunResult> {
   const started = Date.now();
   const timeoutMs = cfg.timeoutMs ?? AGENT_CLI_TIMEOUT_MS;
   // The token only has to outlive the run.
-  const token = mintLaunchToken(input.ctx, cfg.secret, { ttlSeconds: Math.ceil(timeoutMs / 1000) + 60 });
+  const token = mintLaunchToken(input.ctx, cfg.secret, {
+    ttlSeconds: Math.ceil(timeoutMs / 1000) + 60,
+  });
   const args = buildAgentArgs({
     feature: input.feature,
     system: input.system,
@@ -189,7 +207,8 @@ async function runCli(input: AgentRunInput, cap: number, cfg: CliAgentConfig): P
   const recorder = new ToolCallRecorder();
   const pending = new Map<string, { tool: string; args: unknown }>();
   let uses = 0;
-  let final: { text?: string; usage?: LlmUsage; model?: string; costUsd: number | null } | undefined;
+  let final:
+    { text?: string; usage?: LlmUsage; model?: string; costUsd: number | null } | undefined;
 
   for await (const line of runLines(
     cfg.path || process.env.CLAUDE_CLI_PATH?.trim() || "claude",
@@ -200,7 +219,8 @@ async function runCli(input: AgentRunInput, cap: number, cfg: CliAgentConfig): P
   )) {
     const ev = parseJson(line);
     if (!isObj(ev)) continue;
-    const content = isObj(ev.message) && Array.isArray(ev.message.content) ? ev.message.content : [];
+    const content =
+      isObj(ev.message) && Array.isArray(ev.message.content) ? ev.message.content : [];
     if (ev.type === "assistant") {
       for (const part of content) {
         if (!isObj(part) || part.type !== "tool_use") continue;
@@ -224,7 +244,11 @@ async function runCli(input: AgentRunInput, cap: number, cfg: CliAgentConfig): P
         recorder.record({
           ...call,
           ok,
-          errorCode: ok ? undefined : isObj(result) && isObj(result.error) ? String(result.error.code) : "error",
+          errorCode: ok
+            ? undefined
+            : isObj(result) && isObj(result.error)
+              ? String(result.error.code)
+              : "error",
           result,
         });
       }
@@ -250,7 +274,10 @@ async function runCli(input: AgentRunInput, cap: number, cfg: CliAgentConfig): P
 }
 
 /** Runs one agent, capped at `AGENT_MAX_TOOL_CALLS` tool calls. The context never comes from the model. */
-export async function runAgent(input: AgentRunInput, cli?: CliAgentConfig): Promise<AgentRunResult> {
+export async function runAgent(
+  input: AgentRunInput,
+  cli?: CliAgentConfig,
+): Promise<AgentRunResult> {
   const cap = Math.min(input.maxToolCalls ?? AGENT_MAX_TOOL_CALLS, AGENT_MAX_TOOL_CALLS);
   if (input.provider.id === "claude-cli") {
     if (!cli) throw new LlmError("not_configured", "claude-cli agent needs CliAgentConfig");
@@ -260,7 +287,10 @@ export async function runAgent(input: AgentRunInput, cli?: CliAgentConfig): Prom
 }
 
 /** Records as the UI shows them. Without `audit:read` the arguments and the result preview are hidden. */
-export function toEvidence(calls: readonly ToolCallRecord[], canSeeDetail: boolean): ToolEvidence[] {
+export function toEvidence(
+  calls: readonly ToolCallRecord[],
+  canSeeDetail: boolean,
+): ToolEvidence[] {
   return calls.map((c) => ({
     seq: c.seq,
     tool: c.tool,

@@ -89,7 +89,14 @@ describe("primitives", () => {
   });
 
   it("Table uses rowKey when given", () => {
-    render(<Table caption="t" columns={[{ key: "id", header: "Id" }]} rows={[{ id: "a" }, { id: "b" }]} rowKey={(r) => String(r.id)} />);
+    render(
+      <Table
+        caption="t"
+        columns={[{ key: "id", header: "Id" }]}
+        rows={[{ id: "a" }, { id: "b" }]}
+        rowKey={(r) => String(r.id)}
+      />,
+    );
     expect(screen.getAllByRole("row")).toHaveLength(3);
   });
 

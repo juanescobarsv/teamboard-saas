@@ -31,8 +31,20 @@ function ToastDemo() {
   const toast = useToast();
   return (
     <div className="flex flex-wrap gap-2">
-      <Button onClick={() => toast.show({ title: "Board saved", description: "Synthetic data only", tone: "success" })}>Success toast</Button>
-      <Button onClick={() => toast.show({ title: "Sync failed", description: "Retrying in 5 s", tone: "error" })}>Error toast</Button>
+      <Button
+        onClick={() =>
+          toast.show({ title: "Board saved", description: "Synthetic data only", tone: "success" })
+        }
+      >
+        Success toast
+      </Button>
+      <Button
+        onClick={() =>
+          toast.show({ title: "Sync failed", description: "Retrying in 5 s", tone: "error" })
+        }
+      >
+        Error toast
+      </Button>
     </div>
   );
 }
@@ -40,8 +52,12 @@ function ToastDemo() {
 function ThemeToggle() {
   return (
     <div className="flex gap-2">
-      <Button onClick={() => document.documentElement.setAttribute("data-theme", "dark")}>Dark</Button>
-      <Button onClick={() => document.documentElement.setAttribute("data-theme", "light")}>Light</Button>
+      <Button onClick={() => document.documentElement.setAttribute("data-theme", "dark")}>
+        Dark
+      </Button>
+      <Button onClick={() => document.documentElement.setAttribute("data-theme", "light")}>
+        Light
+      </Button>
     </div>
   );
 }
@@ -54,7 +70,9 @@ export function Gallery() {
         <header className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h1 className="text-[20px] font-medium">UI primitives</h1>
-            <p className="text-[12px] text-text-2">Precision Console. All data on this page is synthetic.</p>
+            <p className="text-[12px] text-text-2">
+              Precision Console. All data on this page is synthetic.
+            </p>
           </div>
           <ThemeToggle />
         </header>
@@ -90,7 +108,11 @@ export function Gallery() {
           <Panel title="Fields">
             <div className="flex flex-col gap-3 p-3">
               <Input label="Board name" placeholder="Q4 Launch" hint="Visible to every member" />
-              <Input label="Email" defaultValue="not-an-email" error="Enter a valid email address" />
+              <Input
+                label="Email"
+                defaultValue="not-an-email"
+                error="Enter a valid email address"
+              />
               <Select
                 label="Role"
                 options={[
@@ -115,10 +137,26 @@ export function Gallery() {
             <Table
               caption="Boards"
               columns={[
-                { key: "id", header: "ID", render: (r) => <span className="font-mono">{r.id}</span> },
+                {
+                  key: "id",
+                  header: "ID",
+                  render: (r) => <span className="font-mono">{r.id}</span>,
+                },
                 { key: "name", header: "Name" },
                 { key: "tasks", header: "Tasks", numeric: true },
-                { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status}>{r.status === "good" ? "Healthy" : r.status === "warning" ? "At risk" : "Blocked"}</StatusBadge> },
+                {
+                  key: "status",
+                  header: "Status",
+                  render: (r) => (
+                    <StatusBadge status={r.status}>
+                      {r.status === "good"
+                        ? "Healthy"
+                        : r.status === "warning"
+                          ? "At risk"
+                          : "Blocked"}
+                    </StatusBadge>
+                  ),
+                },
               ]}
               rows={rows}
             />
@@ -144,15 +182,28 @@ export function Gallery() {
           </Panel>
 
           <Panel title="Empty">
-            <EmptyState title="No boards yet" description="Create a board to start planning." action={<Button variant="primary">New board</Button>} />
+            <EmptyState
+              title="No boards yet"
+              description="Create a board to start planning."
+              action={<Button variant="primary">New board</Button>}
+            />
           </Panel>
 
           <Panel title="Error">
-            <ErrorState title="Could not load boards" description="The request failed. Nothing was changed." onRetry={() => undefined} />
+            <ErrorState
+              title="Could not load boards"
+              description="The request failed. Nothing was changed."
+              onRetry={() => undefined}
+            />
           </Panel>
         </div>
 
-        <Dialog open={open} onOpenChange={setOpen} title="Rename board" description="Names are visible to every member of the organization.">
+        <Dialog
+          open={open}
+          onOpenChange={setOpen}
+          title="Rename board"
+          description="Names are visible to every member of the organization."
+        >
           <Input label="Name" defaultValue="Q4 Launch" />
           <div className="flex justify-end gap-2">
             <Button onClick={() => setOpen(false)}>Cancel</Button>

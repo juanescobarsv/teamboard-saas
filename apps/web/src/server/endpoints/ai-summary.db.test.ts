@@ -54,7 +54,11 @@ describe.skipIf(!dbAvailable)("POST /api/ai/summary (real Postgres)", () => {
 
   const signIn = async (user: World["a"]["users"][keyof World["a"]["users"]]) => {
     session.org = await w.ctxOf(user);
-    session.user = { userId: user.id, email: user.email, activeOrganizationId: user.organizationId };
+    session.user = {
+      userId: user.id,
+      email: user.email,
+      activeOrganizationId: user.organizationId,
+    };
   };
   const post = (boardId: string, init: { origin?: string } = {}) =>
     weeklySummary.handler(
@@ -100,7 +104,13 @@ describe.skipIf(!dbAvailable)("POST /api/ai/summary (real Postgres)", () => {
     expect(res.headers.get("content-type")).toContain("ndjson");
     const out = await frames(res);
 
-    expect(out[0]).toEqual({ type: "counts", created: 2, completed: 1, overdue: 1, truncated: false });
+    expect(out[0]).toEqual({
+      type: "counts",
+      created: 2,
+      completed: 1,
+      overdue: 1,
+      truncated: false,
+    });
     const items = out.filter((f) => f.type === "item");
     expect(items).toHaveLength(2);
     expect(items[0]).toMatchObject({ citations: ["T1"] });
@@ -191,7 +201,8 @@ describe.skipIf(!dbAvailable)("POST /api/ai/summary (real Postgres)", () => {
   });
 
   it("limits events to 300 and flags truncation", async () => {
-    await owner().execute(sql`insert into board_events (id, organization_id, board_id, seq, type, payload)
+    await owner()
+      .execute(sql`insert into board_events (id, organization_id, board_id, seq, type, payload)
       select gen_random_uuid()::text, ${w.a.id}, ${w.a.board.id}, 1 + g, 'task.updated', '{}'::jsonb
       from generate_series(1, 305) g`);
     await signIn(w.a.users.owner);

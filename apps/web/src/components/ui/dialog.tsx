@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "./button";
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export type DialogProps = {
   open: boolean;
@@ -29,7 +30,9 @@ export function Dialog({ open, onOpenChange, title, description, children }: Dia
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const node = ref.current;
-    const first = node?.querySelector<HTMLElement>("[data-autofocus]") ?? node?.querySelector<HTMLElement>(FOCUSABLE);
+    const first =
+      node?.querySelector<HTMLElement>("[data-autofocus]") ??
+      node?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? node)?.focus();
 
     // Document-level so Esc and Tab are handled even if focus has escaped the dialog.
@@ -68,7 +71,11 @@ export function Dialog({ open, onOpenChange, title, description, children }: Dia
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
-      <div data-testid="dialog-backdrop" className="absolute inset-0 bg-bg/70" onClick={() => onOpenChange(false)} />
+      <div
+        data-testid="dialog-backdrop"
+        className="absolute inset-0 bg-bg/70"
+        onClick={() => onOpenChange(false)}
+      />
       <div
         ref={ref}
         role="dialog"

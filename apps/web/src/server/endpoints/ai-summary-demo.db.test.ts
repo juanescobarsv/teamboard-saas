@@ -48,16 +48,27 @@ describe.skipIf(!dbAvailable)("weekly summary on the seeded demo (real Postgres)
     const res = await weeklySummary.run(ownerOf(b.org), { boardId: b.id });
     if (!res.ok) throw new Error(`${b.id}: ${res.error.code}`);
     const body = await (res.data as Response).text();
-    return body.split("\n").filter(Boolean).map((l) => JSON.parse(l) as SummaryFrame);
+    return body
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as SummaryFrame);
   };
 
   it("answers every seeded board with cited items and names the week", async () => {
     for (const b of SEED_BOARDS) {
       const out = await summarize(b);
-      expect(out.at(-1), b.id).toMatchObject({ type: "done", ok: true, recording: true, weekEnding: "2026-10-07" });
+      expect(out.at(-1), b.id).toMatchObject({
+        type: "done",
+        ok: true,
+        recording: true,
+        weekEnding: "2026-10-07",
+      });
       const items = out.filter((f) => f.type === "item");
       expect(items.length, b.id).toBeGreaterThan(1);
-      expect(items.some((i) => i.citations.length > 0), b.id).toBe(true);
+      expect(
+        items.some((i) => i.citations.length > 0),
+        b.id,
+      ).toBe(true);
       const counts = out[0] as Extract<SummaryFrame, { type: "counts" }>;
       expect(counts.created, b.id).toBeGreaterThan(0);
     }

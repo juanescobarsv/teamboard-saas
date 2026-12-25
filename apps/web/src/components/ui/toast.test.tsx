@@ -6,7 +6,11 @@ afterEach(cleanup);
 
 function Trigger({ tone }: { tone?: "error" | "info" }) {
   const toast = useToast();
-  return <button onClick={() => toast.show({ title: "Saved", description: "Board renamed", tone })}>go</button>;
+  return (
+    <button onClick={() => toast.show({ title: "Saved", description: "Board renamed", tone })}>
+      go
+    </button>
+  );
 }
 
 describe("Toast", () => {
@@ -66,6 +70,8 @@ describe("Toast", () => {
     );
     fireEvent.click(screen.getByText("go"));
     expect(screen.getByTestId("toast-region")).toHaveTextContent("Saved");
-    await waitFor(() => expect(screen.getByTestId("toast-region")).not.toHaveTextContent("Saved"), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByTestId("toast-region")).not.toHaveTextContent("Saved"), {
+      timeout: 3000,
+    });
   }, 10_000);
 });

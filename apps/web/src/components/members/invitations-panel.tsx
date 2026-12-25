@@ -7,7 +7,13 @@ import { Badge, Button, EmptyState, Panel } from "@/components/ui";
 import type { Role } from "@teamboard/shared/roles";
 import { inviteLinkPath, messageFor, ROLE_LABEL } from "./messages";
 
-export type InvitationRow = { id: string; email: string; role: Role; expiresAt: string; createdAt: string };
+export type InvitationRow = {
+  id: string;
+  email: string;
+  role: Role;
+  expiresAt: string;
+  createdAt: string;
+};
 
 const fmt = (iso: string) => iso.slice(0, 16).replace("T", " ") + " UTC";
 
@@ -48,11 +54,18 @@ export function InvitationsPanel({ invitations }: { invitations: InvitationRow[]
         </p>
       )}
       {invitations.length === 0 ? (
-        <EmptyState title="No pending invitations" description="Invite a teammate with the form above." />
+        <EmptyState
+          title="No pending invitations"
+          description="Invite a teammate with the form above."
+        />
       ) : (
         <ul className="divide-y divide-border">
           {invitations.map((inv) => (
-            <li key={inv.id} data-testid="invitation-row" className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[13px]">
+            <li
+              key={inv.id}
+              data-testid="invitation-row"
+              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[13px]"
+            >
               <div className="min-w-0">
                 <div className="break-all font-mono text-text">{inv.email}</div>
                 <div className="flex flex-wrap items-center gap-2 text-[12px] text-text-2">
@@ -67,7 +80,12 @@ export function InvitationsPanel({ invitations }: { invitations: InvitationRow[]
                 <Button onClick={() => copy(inv)} aria-label={`Copy invite link for ${inv.email}`}>
                   {copied === inv.id ? "Copied" : "Copy link"}
                 </Button>
-                <Button variant="danger" disabled={pending} onClick={() => revoke(inv.id)} aria-label={`Revoke invitation for ${inv.email}`}>
+                <Button
+                  variant="danger"
+                  disabled={pending}
+                  onClick={() => revoke(inv.id)}
+                  aria-label={`Revoke invitation for ${inv.email}`}
+                >
                   Revoke
                 </Button>
               </div>

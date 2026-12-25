@@ -4,14 +4,24 @@ export type Dir = "up" | "down" | "left" | "right";
 export type MovePlan = { toColumnId: string; position: string; index: number };
 
 /** Fractional position that puts `taskId` at `index` among the column's other tasks. */
-export function positionAt(tasks: readonly ViewTask[], taskId: string, toColumnId: string, index: number): string {
+export function positionAt(
+  tasks: readonly ViewTask[],
+  taskId: string,
+  toColumnId: string,
+  index: number,
+): string {
   const siblings = tasks.filter((t) => t.columnId === toColumnId && t.id !== taskId);
   const i = Math.max(0, Math.min(index, siblings.length));
   return keyBetween(siblings[i - 1]?.position ?? null, siblings[i]?.position ?? null);
 }
 
 /** Where a task lands when moved one step: up/down reorder, left/right change column keeping the row. Null at an edge. */
-export function planMove(tasks: readonly ViewTask[], columnIds: readonly string[], taskId: string, dir: Dir): MovePlan | null {
+export function planMove(
+  tasks: readonly ViewTask[],
+  columnIds: readonly string[],
+  taskId: string,
+  dir: Dir,
+): MovePlan | null {
   const task = tasks.find((t) => t.id === taskId);
   if (!task) return null;
   const col = columnIds.indexOf(task.columnId);
@@ -44,8 +54,12 @@ export function dropIndexOnCard(
   const siblings = tasks.filter((t) => t.columnId === over.columnId && t.id !== activeId);
   const at = siblings.findIndex((t) => t.id === overId);
   const sameColumn = active.columnId === over.columnId;
-  const activeRow = tasks.filter((t) => t.columnId === active.columnId).findIndex((t) => t.id === activeId);
-  const overRow = tasks.filter((t) => t.columnId === over.columnId).findIndex((t) => t.id === overId);
+  const activeRow = tasks
+    .filter((t) => t.columnId === active.columnId)
+    .findIndex((t) => t.id === activeId);
+  const overRow = tasks
+    .filter((t) => t.columnId === over.columnId)
+    .findIndex((t) => t.id === overId);
   return { toColumnId: over.columnId, index: sameColumn && activeRow < overRow ? at + 1 : at };
 }
 
@@ -53,8 +67,16 @@ export function dropIndexOnCard(
 export const MOVE_KEYS: { keys: string; dir: Dir; description: string }[] = [
   { keys: "alt+shift+arrowup", dir: "up", description: "Move the focused task up" },
   { keys: "alt+shift+arrowdown", dir: "down", description: "Move the focused task down" },
-  { keys: "alt+shift+arrowleft", dir: "left", description: "Move the focused task to the previous column" },
-  { keys: "alt+shift+arrowright", dir: "right", description: "Move the focused task to the next column" },
+  {
+    keys: "alt+shift+arrowleft",
+    dir: "left",
+    description: "Move the focused task to the previous column",
+  },
+  {
+    keys: "alt+shift+arrowright",
+    dir: "right",
+    description: "Move the focused task to the next column",
+  },
 ];
 export const FOCUS_KEYS: { keys: string; dir: Dir; description: string }[] = [
   { keys: "arrowup", dir: "up", description: "Focus the previous card" },

@@ -39,7 +39,14 @@ export function SignUpForm({ next = null, email = "" }: { next?: string | null; 
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
       {failure && <FormFailure view={failure} />}
       <Input label="Name" name="name" autoComplete="name" required maxLength={80} />
-      <Input label="Email" name="email" type="email" autoComplete="email" defaultValue={email} required />
+      <Input
+        label="Email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        defaultValue={email}
+        required
+      />
       <Input
         label="Password"
         name="password"

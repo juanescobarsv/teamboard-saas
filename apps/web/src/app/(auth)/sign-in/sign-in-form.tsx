@@ -38,7 +38,14 @@ export function SignInForm({ next = null, email = "" }: { next?: string | null; 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate={false}>
       {failure && <FormFailure view={failure} />}
-      <Input label="Email" name="email" type="email" autoComplete="email" defaultValue={email} required />
+      <Input
+        label="Email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        defaultValue={email}
+        required
+      />
       <Input
         label="Password"
         name="password"

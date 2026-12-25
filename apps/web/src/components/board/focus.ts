@@ -2,7 +2,12 @@ import { useSyncExternalStore } from "react";
 import type { Dir } from "./keyboard";
 
 /** Pure: next cell in a board whose columns hold `counts[i]` cards. Row -1 is the column itself. */
-export function nextCell(counts: readonly number[], col: number, row: number, dir: Dir): { col: number; row: number } | null {
+export function nextCell(
+  counts: readonly number[],
+  col: number,
+  row: number,
+  dir: Dir,
+): { col: number; row: number } | null {
   if (dir === "up") return row >= 0 ? { col, row: row - 1 } : null;
   if (dir === "down") return row + 1 < (counts[col] ?? 0) ? { col, row: row + 1 } : null;
   const c = dir === "left" ? col - 1 : col + 1;
@@ -19,7 +24,8 @@ export function focusCard(root: ParentNode, taskId: string): void {
 export function moveFocus(root: ParentNode, active: Element | null, dir: Dir): boolean {
   const card = active?.closest<HTMLElement>("[data-task-id]") ?? null;
   const column = active?.closest<HTMLElement>("[data-column-id]") ?? null;
-  if (!column || !root.contains(column) || (active && active !== card && active !== column)) return false;
+  if (!column || !root.contains(column) || (active && active !== card && active !== column))
+    return false;
   const columns = [...root.querySelectorAll<HTMLElement>("[data-column-id]")];
   const cards = columns.map((c) => [...c.querySelectorAll<HTMLElement>("[data-task-id]")]);
   const col = columns.indexOf(column);
@@ -39,5 +45,9 @@ const noop = () => () => undefined;
 
 /** False during server render and hydration, true afterwards. Keeps lazy drag parts out of the streamed HTML. */
 export function useIsClient(): boolean {
-  return useSyncExternalStore(noop, () => true, () => false);
+  return useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
 }

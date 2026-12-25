@@ -15,7 +15,10 @@ export default async function OnboardingPage() {
   if (!user) redirect("/sign-in");
   if (org) redirect("/boards");
   return (
-    <AuthCard title="Create your organization" description="Boards, members and billing belong to an organization.">
+    <AuthCard
+      title="Create your organization"
+      description="Boards, members and billing belong to an organization."
+    >
       <OnboardingForm />
     </AuthCard>
   );

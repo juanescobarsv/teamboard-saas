@@ -20,12 +20,36 @@ vi.mock("@/app/_actions/org", () => ({ deleteOrg: actions.deleteOrg }));
 import { MembersView, type MembersViewProps } from "./members-view";
 
 const members = [
-  { userId: "u-owner", name: "Olive Owner", email: "olive@example.com", role: "owner", joinedAt: "2026-01-01T00:00:00.000Z" },
-  { userId: "u-me", name: "Me Myself", email: "me@example.com", role: "member", joinedAt: "2026-01-02T00:00:00.000Z" },
-  { userId: "u-other", name: "Other Person", email: "other@example.com", role: "viewer", joinedAt: "2026-01-03T00:00:00.000Z" },
+  {
+    userId: "u-owner",
+    name: "Olive Owner",
+    email: "olive@example.com",
+    role: "owner",
+    joinedAt: "2026-01-01T00:00:00.000Z",
+  },
+  {
+    userId: "u-me",
+    name: "Me Myself",
+    email: "me@example.com",
+    role: "member",
+    joinedAt: "2026-01-02T00:00:00.000Z",
+  },
+  {
+    userId: "u-other",
+    name: "Other Person",
+    email: "other@example.com",
+    role: "viewer",
+    joinedAt: "2026-01-03T00:00:00.000Z",
+  },
 ] as MembersViewProps["members"];
 const invitations = [
-  { id: "inv-1", email: "new@example.com", role: "member", expiresAt: "2026-01-05T10:00:00.000Z", createdAt: "2026-01-03T10:00:00.000Z" },
+  {
+    id: "inv-1",
+    email: "new@example.com",
+    role: "member",
+    expiresAt: "2026-01-05T10:00:00.000Z",
+    createdAt: "2026-01-03T10:00:00.000Z",
+  },
 ] as MembersViewProps["invitations"];
 
 const props = (over: Partial<MembersViewProps> = {}): MembersViewProps => ({
@@ -48,7 +72,12 @@ describe("MembersView by role", () => {
       expect(screen.getByTestId("demo-locked")).toBeInTheDocument();
       expect(screen.getByText("Other Person")).toBeInTheDocument();
       expect(screen.queryByLabelText("Role of Other Person")).toBeNull();
-      for (const name of ["Remove Other Person", "Send invite", "Leave organization", "Delete organization"]) {
+      for (const name of [
+        "Remove Other Person",
+        "Send invite",
+        "Leave organization",
+        "Delete organization",
+      ]) {
         expect(screen.queryByRole("button", { name }), `${role} ${name}`).toBeNull();
       }
       cleanup();
@@ -60,11 +89,23 @@ describe("MembersView by role", () => {
       render(<MembersView {...props({ role, currentUserId: "u-me" })} />);
       const canUpdate = can(role, "member", "update");
       const canRemove = can(role, "member", "delete");
-      expect(Boolean(screen.queryByLabelText("Role of Other Person")), `${role} select`).toBe(canUpdate);
-      expect(Boolean(screen.queryByRole("button", { name: "Remove Other Person" })), `${role} remove`).toBe(canRemove);
-      expect(Boolean(screen.queryByRole("button", { name: "Send invite" })), `${role} invite`).toBe(can(role, "invitation", "create"));
-      expect(Boolean(screen.queryByText(/^Invitations \(/)), `${role} invitations`).toBe(can(role, "invitation", "read"));
-      expect(Boolean(screen.queryByRole("button", { name: "Delete organization" })), `${role} delete`).toBe(can(role, "organization", "delete"));
+      expect(Boolean(screen.queryByLabelText("Role of Other Person")), `${role} select`).toBe(
+        canUpdate,
+      );
+      expect(
+        Boolean(screen.queryByRole("button", { name: "Remove Other Person" })),
+        `${role} remove`,
+      ).toBe(canRemove);
+      expect(Boolean(screen.queryByRole("button", { name: "Send invite" })), `${role} invite`).toBe(
+        can(role, "invitation", "create"),
+      );
+      expect(Boolean(screen.queryByText(/^Invitations \(/)), `${role} invitations`).toBe(
+        can(role, "invitation", "read"),
+      );
+      expect(
+        Boolean(screen.queryByRole("button", { name: "Delete organization" })),
+        `${role} delete`,
+      ).toBe(can(role, "organization", "delete"));
       expect(screen.getByRole("button", { name: "Leave organization" })).toBeInTheDocument();
       cleanup();
     }
@@ -89,9 +130,13 @@ describe("MembersView by role", () => {
     actions.removeMemberAction.mockResolvedValue({ ok: true });
     render(<MembersView {...props({ role: "owner" })} />);
     fireEvent.change(screen.getByLabelText("Role of Other Person"), { target: { value: "admin" } });
-    await waitFor(() => expect(actions.changeMemberRole).toHaveBeenCalledWith({ userId: "u-other", role: "admin" }));
+    await waitFor(() =>
+      expect(actions.changeMemberRole).toHaveBeenCalledWith({ userId: "u-other", role: "admin" }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Remove Other Person" }));
-    await waitFor(() => expect(actions.removeMemberAction).toHaveBeenCalledWith({ userId: "u-other" }));
+    await waitFor(() =>
+      expect(actions.removeMemberAction).toHaveBeenCalledWith({ userId: "u-other" }),
+    );
   });
 });
 
@@ -110,7 +155,9 @@ describe("invitations panel", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
     expect(writeText.mock.calls[0]![0]).toContain("/accept-invite/inv-1?email=new%40example.com");
     fireEvent.click(screen.getByRole("button", { name: /Revoke invitation/ }));
-    await waitFor(() => expect(actions.revokeInvitationAction).toHaveBeenCalledWith({ invitationId: "inv-1" }));
+    await waitFor(() =>
+      expect(actions.revokeInvitationAction).toHaveBeenCalledWith({ invitationId: "inv-1" }),
+    );
   });
 });
 
@@ -124,7 +171,10 @@ describe("invite form", () => {
   it("at the seat limit disables the form and links to /billing", () => {
     render(<MembersView {...props({ seats: { used: 3, limit: 3, plan: "free" } })} />);
     expect(screen.getByRole("button", { name: "Send invite" })).toBeDisabled();
-    expect(screen.getByRole("link", { name: "Upgrade your plan" })).toHaveAttribute("href", "/billing");
+    expect(screen.getByRole("link", { name: "Upgrade your plan" })).toHaveAttribute(
+      "href",
+      "/billing",
+    );
   });
 
   it("shows the upgrade prompt when the server answers limit_reached", async () => {
@@ -151,7 +201,9 @@ describe("danger zone", () => {
     expect(confirm).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Organization name"), { target: { value: "Acme" } });
     expect(confirm).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Organization name"), { target: { value: "Acme Robotics" } });
+    fireEvent.change(screen.getByLabelText("Organization name"), {
+      target: { value: "Acme Robotics" },
+    });
     expect(confirm).toBeEnabled();
     fireEvent.click(confirm);
     await waitFor(() => expect(actions.deleteOrg).toHaveBeenCalledOnce());

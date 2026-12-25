@@ -24,7 +24,10 @@ export function InviteForm({ seats, role }: { seats: SeatUsage; role: Role }) {
   const [done, setDone] = useState<string | undefined>();
   const [pending, start] = useTransition();
   const atLimit = seats.used >= seats.limit || limitHit;
-  const options = ROLES.filter((r) => r !== "owner" || role === "owner").map((r) => ({ value: r, label: ROLE_LABEL[r] }));
+  const options = ROLES.filter((r) => r !== "owner" || role === "owner").map((r) => ({
+    value: r,
+    label: ROLE_LABEL[r],
+  }));
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -46,10 +49,16 @@ export function InviteForm({ seats, role }: { seats: SeatUsage; role: Role }) {
   return (
     <Panel title="Invite a teammate">
       <div className="flex flex-col gap-3 p-3">
-        <Meter className="w-56" label="Seats" value={Math.min(seats.used, seats.limit)} max={seats.limit} />
+        <Meter
+          className="w-56"
+          label="Seats"
+          value={Math.min(seats.used, seats.limit)}
+          max={seats.limit}
+        />
         {atLimit && (
           <p role="status" className="text-[13px] text-text-2" data-testid="seat-limit-prompt">
-            You have reached the {seats.plan === "free" ? "Free" : "Pro"} plan limit of {seats.limit} seats.{" "}
+            You have reached the {seats.plan === "free" ? "Free" : "Pro"} plan limit of{" "}
+            {seats.limit} seats.{" "}
             <Link href="/billing" className="text-accent underline">
               Upgrade your plan
             </Link>{" "}
@@ -76,7 +85,11 @@ export function InviteForm({ seats, role }: { seats: SeatUsage; role: Role }) {
             options={options}
             onChange={(e) => setInviteRole(e.target.value as Role)}
           />
-          <Button type="submit" variant="primary" disabled={atLimit || pending || email.trim().length === 0}>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={atLimit || pending || email.trim().length === 0}
+          >
             {pending ? "Inviting" : "Send invite"}
           </Button>
         </form>

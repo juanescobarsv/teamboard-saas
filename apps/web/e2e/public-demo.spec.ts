@@ -6,7 +6,9 @@ const BOARD = "/boards/seed-board-acme-q4-launch";
 test.describe("public demo at 390px", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test("AI tools and the palette are reachable by touch; the summary is cited and labelled", async ({ page }) => {
+  test("AI tools and the palette are reachable by touch; the summary is cited and labelled", async ({
+    page,
+  }) => {
     await demoSignIn(page, "avery", "acme");
     await page.goto(BOARD);
     await page.getByRole("button", { name: /^Commands/ }).tap();
@@ -20,18 +22,28 @@ test.describe("public demo at 390px", () => {
 
     await tools.getByRole("link", { name: "Weekly summary" }).tap();
     await page.getByRole("button", { name: "Generate summary" }).tap();
-    await expect(page.getByText(/Recorded model answer for the seeded week ending 2026-11-29/)).toBeVisible();
+    await expect(
+      page.getByText(/Recorded model answer for the seeded week ending 2026-11-29/),
+    ).toBeVisible();
     await expect(page.getByRole("link", { name: /^T\d+$/ }).first()).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
     expect(overflow).toBeLessThanOrEqual(0);
   });
 
-  test("the seeded owner sees members but no way to change or delete anything", async ({ page }) => {
+  test("the seeded owner sees members but no way to change or delete anything", async ({
+    page,
+  }) => {
     await demoSignIn(page, "avery", "acme");
     await page.goto("/members");
     await expect(page.getByTestId("demo-locked")).toBeVisible();
     await expect(page.getByText("Casey Nguyen")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^(Remove|Delete organization|Leave organization|Send invite)/ })).toHaveCount(0);
+    await expect(
+      page.getByRole("button", {
+        name: /^(Remove|Delete organization|Leave organization|Send invite)/,
+      }),
+    ).toHaveCount(0);
   });
 });
 

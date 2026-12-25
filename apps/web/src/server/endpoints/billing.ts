@@ -25,7 +25,10 @@ const baseUrl = () => getEnv().BETTER_AUTH_URL ?? "http://localhost:3000";
 
 async function subscriptionRow(tx: OrgTx) {
   // No row lock: the webhook processor takes it, and it runs while we may still be open.
-  const [row] = await tx.select().from(subscriptions).where(eq(subscriptions.organizationId, sql`app_org()`));
+  const [row] = await tx
+    .select()
+    .from(subscriptions)
+    .where(eq(subscriptions.organizationId, sql`app_org()`));
   return row ?? null;
 }
 
@@ -50,7 +53,9 @@ async function aiActionsUsed(tx: OrgTx, organizationId: string): Promise<number>
 export function renewedPeriodEnd(end: Date, now: Date): Date {
   for (let months = 0; ; months += 1) {
     // Day 0 of the following month is the last day of the target one: Jan 31 renews on Feb 28.
-    const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + months + 1, 0)).getUTCDate();
+    const last = new Date(
+      Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + months + 1, 0),
+    ).getUTCDate();
     const next = new Date(end);
     next.setUTCDate(1);
     next.setUTCMonth(end.getUTCMonth() + months);
@@ -165,7 +170,8 @@ export const completeFakeCheckout = defineAction({
       const { deliveries } = await fake.completeCheckout(input.sessionId);
       return { delivered: deliveries.length };
     } catch (e) {
-      if (e instanceof Error && /checkout session is/.test(e.message)) throw new Conflict("session already used");
+      if (e instanceof Error && /checkout session is/.test(e.message))
+        throw new Conflict("session already used");
       throw e;
     }
   },
@@ -180,7 +186,8 @@ async function changeCancellation(
   const row = await subscriptionRow(tx);
   if (!row?.subscriptionId) throw new Conflict("no subscription to change");
   const provider = getBillingProvider();
-  if (row.provider !== provider.name) throw new Conflict("subscription belongs to another billing provider");
+  if (row.provider !== provider.name)
+    throw new Conflict("subscription belongs to another billing provider");
   // Provider first: it answers with the webhook that moves `subscriptions`; we never edit it here.
   const next =
     mode === "cancel"
@@ -256,7 +263,9 @@ export const redeliver = defineAction({
     const [own] = await tx
       .select({ id: webhookEvents.id })
       .from(webhookEvents)
-      .where(and(eq(webhookEvents.id, input.eventId), eq(webhookEvents.organizationId, sql`app_org()`)));
+      .where(
+        and(eq(webhookEvents.id, input.eventId), eq(webhookEvents.organizationId, sql`app_org()`)),
+      );
     if (!own) throw new NotFound();
     const delivery = await fake.redeliver(input.eventId);
     return { status: delivery.status };

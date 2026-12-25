@@ -22,13 +22,19 @@ export type AuditDigestViewProps = {
 
 /** Weekly audit summary: every sentence cites audit event IDs that exist in this organization. */
 export function AuditDigestView({ run = auditDigest }: AuditDigestViewProps) {
-  const [state, setState] = useState<{ status: "idle" | "running" | "done" | "failed"; data?: AuditDigestResult; failure?: AiFailure }>({ status: "idle" });
+  const [state, setState] = useState<{
+    status: "idle" | "running" | "done" | "failed";
+    data?: AuditDigestResult;
+    failure?: AiFailure;
+  }>({ status: "idle" });
 
   async function generate() {
     setState({ status: "running" });
     try {
       const res = await run({});
-      setState(res.ok ? { status: "done", data: res.data } : { status: "failed", failure: failureOf(res) });
+      setState(
+        res.ok ? { status: "done", data: res.data } : { status: "failed", failure: failureOf(res) },
+      );
     } catch {
       setState({ status: "failed", failure: "unavailable" });
     }
@@ -48,7 +54,9 @@ export function AuditDigestView({ run = auditDigest }: AuditDigestViewProps) {
       <div className="flex flex-col gap-3 p-3" aria-live="polite">
         {state.status === "idle" && (
           <p className="text-[12px] text-text-2">
-            An AI agent reads the audit log through a read-only tool and summarizes it. Each sentence cites the audit events it rests on; citations that do not exist in this organization are removed.
+            An AI agent reads the audit log through a read-only tool and summarizes it. Each
+            sentence cites the audit events it rests on; citations that do not exist in this
+            organization are removed.
           </p>
         )}
         {busy && <RunningState label="The agent is reading the audit log" />}
@@ -59,18 +67,32 @@ export function AuditDigestView({ run = auditDigest }: AuditDigestViewProps) {
             {data.invalid ? (
               <InvalidAnswer />
             ) : data.items.length === 0 ? (
-              <EmptyState title="Nothing to report" description="No summary sentence had a valid citation." />
+              <EmptyState
+                title="Nothing to report"
+                description="No summary sentence had a valid citation."
+              />
             ) : (
               <ul className="flex flex-col divide-y divide-border">
                 {data.items.map((it, i) => (
                   <li key={i} className="flex flex-col gap-1 py-2 text-[13px] text-text">
                     <span className="flex flex-wrap items-center gap-2">
-                      {it.kind === "risk" ? <StatusBadge status="warning">Review</StatusBadge> : <StatusBadge status="good">Highlight</StatusBadge>}
+                      {it.kind === "risk" ? (
+                        <StatusBadge status="warning">Review</StatusBadge>
+                      ) : (
+                        <StatusBadge status="good">Highlight</StatusBadge>
+                      )}
                       <SafeText text={it.text} />
                     </span>
-                    <span className="flex flex-wrap gap-1.5 text-[12px]" aria-label="Cited audit events">
+                    <span
+                      className="flex flex-wrap gap-1.5 text-[12px]"
+                      aria-label="Cited audit events"
+                    >
                       {it.citations.map((c) => (
-                        <code key={c} title={`Audit event ${c}`} className="rounded-tag border border-border px-1 font-mono text-text-2">
+                        <code
+                          key={c}
+                          title={`Audit event ${c}`}
+                          className="rounded-tag border border-border px-1 font-mono text-text-2"
+                        >
                           {c.slice(0, 8)}
                         </code>
                       ))}

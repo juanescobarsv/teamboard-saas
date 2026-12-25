@@ -22,7 +22,14 @@ export type Draft = {
 };
 
 export type DraftResponse =
-  | { ok: true; data: { status: "ok" | "fallback" | "replay_miss"; draft: Draft; curatedSentences?: readonly string[] } }
+  | {
+      ok: true;
+      data: {
+        status: "ok" | "fallback" | "replay_miss";
+        draft: Draft;
+        curatedSentences?: readonly string[];
+      };
+    }
   | { ok: false; error: { code: string; message?: string } };
 
 export type NlDraftDialogProps = {
@@ -45,7 +52,10 @@ type Phase =
   | { kind: "preview"; fallback: boolean }
   | { kind: "failed"; failure: AiFailure; hasDraft: boolean };
 
-const PRIORITY_OPTIONS = [{ value: "", label: "None" }, ...TASK_PRIORITIES.map((p) => ({ value: p, label: p }))];
+const PRIORITY_OPTIONS = [
+  { value: "", label: "None" },
+  ...TASK_PRIORITIES.map((p) => ({ value: p, label: p })),
+];
 
 export function NlDraftDialog(props: NlDraftDialogProps) {
   const { open, onOpenChange, boardId, store, columns, members, provider } = props;
@@ -76,13 +86,18 @@ export function NlDraftDialog(props: NlDraftDialogProps) {
       return;
     }
     if (!res.ok) {
-      setPhase({ kind: "failed", failure: classifyFailure(res.error.code, res.error.message), hasDraft: false });
+      setPhase({
+        kind: "failed",
+        failure: classifyFailure(res.error.code, res.error.message),
+        hasDraft: false,
+      });
       return;
     }
     const { status, draft, curatedSentences } = res.data;
     if (curatedSentences) setCurated(curatedSentences);
     setEdit(draft);
-    if (status === "replay_miss") setPhase({ kind: "failed", failure: "replay_miss", hasDraft: true });
+    if (status === "replay_miss")
+      setPhase({ kind: "failed", failure: "replay_miss", hasDraft: true });
     else setPhase({ kind: "preview", fallback: status === "fallback" || draft.fallback });
   }
 
@@ -113,11 +128,20 @@ export function NlDraftDialog(props: NlDraftDialogProps) {
     close(false);
   }
 
-  const showCurated = provider === "replay" && curated.length > 0 && (phase.kind === "input" || phase.kind === "failed");
-  const editing = edit !== null && (phase.kind === "preview" || (phase.kind === "failed" && phase.hasDraft));
+  const showCurated =
+    provider === "replay" &&
+    curated.length > 0 &&
+    (phase.kind === "input" || phase.kind === "failed");
+  const editing =
+    edit !== null && (phase.kind === "preview" || (phase.kind === "failed" && phase.hasDraft));
 
   return (
-    <Dialog open={open} onOpenChange={close} title="Create task with AI" description="Describe the task in one sentence. You review it before anything is created.">
+    <Dialog
+      open={open}
+      onOpenChange={close}
+      title="Create task with AI"
+      description="Describe the task in one sentence. You review it before anything is created."
+    >
       <div className="flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between">
           <Badge>{`AI: ${provider}`}</Badge>
@@ -130,7 +154,11 @@ export function NlDraftDialog(props: NlDraftDialogProps) {
           onChange={(e) => setSentence(e.target.value)}
           disabled={phase.kind === "loading"}
         />
-        <p id={hintId} className="text-right font-mono text-[11px] tabular-nums text-text-3" aria-live="polite">
+        <p
+          id={hintId}
+          className="text-right font-mono text-[11px] tabular-nums text-text-3"
+          aria-live="polite"
+        >
           {`${sentence.length} / ${SENTENCE_LIMIT}`}
         </p>
 
@@ -140,7 +168,11 @@ export function NlDraftDialog(props: NlDraftDialogProps) {
             <ul className="flex flex-col gap-1">
               {curated.map((s) => (
                 <li key={s}>
-                  <button type="button" className="min-h-11 w-full text-left text-[13px] text-accent underline md:min-h-0" onClick={() => setSentence(s)}>
+                  <button
+                    type="button"
+                    className="min-h-11 w-full text-left text-[13px] text-accent underline md:min-h-0"
+                    onClick={() => setSentence(s)}
+                  >
                     {s}
                   </button>
                 </li>
@@ -158,24 +190,42 @@ export function NlDraftDialog(props: NlDraftDialogProps) {
 
         {editing && edit && (
           <fieldset className="flex flex-col gap-2" aria-label="Draft preview">
-            <Input label="Title" value={edit.title} maxLength={200} onChange={(e) => setEdit({ ...edit, title: e.target.value })} />
+            <Input
+              label="Title"
+              value={edit.title}
+              maxLength={200}
+              onChange={(e) => setEdit({ ...edit, title: e.target.value })}
+            />
             <Select
               label="Assignee"
               value={edit.assigneeId ?? ""}
-              options={[{ value: "", label: "Unassigned" }, ...members.map((m) => ({ value: m.id, label: m.name }))]}
+              options={[
+                { value: "", label: "Unassigned" },
+                ...members.map((m) => ({ value: m.id, label: m.name })),
+              ]}
               onChange={(e) => setEdit({ ...edit, assigneeId: e.target.value || null })}
             />
-            <Input label="Due date" type="date" value={edit.dueDate ?? ""} onChange={(e) => setEdit({ ...edit, dueDate: e.target.value || null })} />
+            <Input
+              label="Due date"
+              type="date"
+              value={edit.dueDate ?? ""}
+              onChange={(e) => setEdit({ ...edit, dueDate: e.target.value || null })}
+            />
             <Select
               label="Priority"
               value={edit.priority ?? ""}
               options={PRIORITY_OPTIONS}
-              onChange={(e) => setEdit({ ...edit, priority: (e.target.value || null) as Draft["priority"] })}
+              onChange={(e) =>
+                setEdit({ ...edit, priority: (e.target.value || null) as Draft["priority"] })
+              }
             />
             <Select
               label="Column"
               value={edit.columnId ?? ""}
-              options={[{ value: "", label: `Default (${columns[0]?.name ?? "first column"})` }, ...columns.map((c) => ({ value: c.id, label: c.name }))]}
+              options={[
+                { value: "", label: `Default (${columns[0]?.name ?? "first column"})` },
+                ...columns.map((c) => ({ value: c.id, label: c.name })),
+              ]}
               onChange={(e) => setEdit({ ...edit, columnId: e.target.value || null })}
             />
             {edit.unresolved.length > 0 && (
@@ -195,7 +245,11 @@ export function NlDraftDialog(props: NlDraftDialogProps) {
               Create task
             </Button>
           ) : (
-            <Button variant="primary" onClick={generate} disabled={!sentence.trim() || phase.kind === "loading"}>
+            <Button
+              variant="primary"
+              onClick={generate}
+              disabled={!sentence.trim() || phase.kind === "loading"}
+            >
               {phase.kind === "loading" ? "Drafting..." : "Draft task"}
             </Button>
           )}

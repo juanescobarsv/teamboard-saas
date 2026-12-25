@@ -96,8 +96,12 @@ describe.skipIf(!dbAvailable)("organization endpoints", () => {
     if (!made.ok) throw new Error(made.error.message);
     expect((await w.userCtxOf(user)).activeOrganizationId).toBe(made.data.id);
     expect(await other()).toBe(w.a.id);
-    await w.db.owner.db.execute(sql`update session set active_organization_id = null where id = 'other-session'`);
-    expect(await setActive.run(await w.userCtxOf(user), { organizationId: w.a.id })).toMatchObject({ ok: true });
+    await w.db.owner.db.execute(
+      sql`update session set active_organization_id = null where id = 'other-session'`,
+    );
+    expect(await setActive.run(await w.userCtxOf(user), { organizationId: w.a.id })).toMatchObject({
+      ok: true,
+    });
     expect((await w.userCtxOf(user)).activeOrganizationId).toBe(w.a.id);
     expect(await other()).toBeNull();
   });

@@ -8,7 +8,13 @@ import { createTask, loadSnapshot, moveTask, updateTask } from "@/app/_actions/t
 import { useToast } from "@/components/ui";
 import { AiHost, type AiConfig } from "@/components/ai/ai-host";
 import { Column } from "./column";
-import { createBoardStore, snapshotToState, useBoardView, type SnapshotData, type TaskActions } from "./board-store";
+import {
+  createBoardStore,
+  snapshotToState,
+  useBoardView,
+  type SnapshotData,
+  type TaskActions,
+} from "./board-store";
 import { DndLayer } from "./dnd-layer";
 import { ConnectionStatus } from "./status";
 import { TaskDialogHost, openTaskDialog } from "./task-dialog";
@@ -38,18 +44,32 @@ const ACTIONS: TaskActions = {
   move: (i) => moveTask(i),
 };
 
-export function Board({ boardId, columns, snapshot, role, names, activity, ai, actions, loadSnapshotAction }: BoardProps) {
+export function Board({
+  boardId,
+  columns,
+  snapshot,
+  role,
+  names,
+  activity,
+  ai,
+  actions,
+  loadSnapshotAction,
+}: BoardProps) {
   const router = useRouter();
   const toast = useToast();
   // The store owns the engine; useState keeps both stable across renders.
-  const [store] = useState(() => createBoardStore({ boardId, initial: snapshotToState(snapshot), actions: actions ?? ACTIONS }));
+  const [store] = useState(() =>
+    createBoardStore({ boardId, initial: snapshotToState(snapshot), actions: actions ?? ACTIONS }),
+  );
   const view = useBoardView(store);
 
   const status = useBoardSync({
     boardId,
     engine: store.engine,
     loadSnapshot: async () => {
-      const load = loadSnapshotAction ?? ((i: { boardId: string }) => loadSnapshot(i) as Promise<SnapshotResult>);
+      const load =
+        loadSnapshotAction ??
+        ((i: { boardId: string }) => loadSnapshot(i) as Promise<SnapshotResult>);
       const res = await load({ boardId });
       if (!res.ok) throw new Error("snapshot failed");
       return snapshotToState(res.data);
@@ -71,7 +91,9 @@ export function Board({ boardId, columns, snapshot, role, names, activity, ai, a
   const canMove = can(role, "task", "move");
   const canUpdate = can(role, "task", "update");
   const catchUp = useCallback(async () => {
-    const load = loadSnapshotAction ?? ((i: { boardId: string }) => loadSnapshot(i) as Promise<SnapshotResult>);
+    const load =
+      loadSnapshotAction ??
+      ((i: { boardId: string }) => loadSnapshot(i) as Promise<SnapshotResult>);
     const res = await load({ boardId });
     if (res.ok) store.engine.resetTo(snapshotToState(res.data));
   }, [boardId, loadSnapshotAction, store]);
@@ -80,11 +102,23 @@ export function Board({ boardId, columns, snapshot, role, names, activity, ai, a
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-text">{view.name}</h2>
         <div className="flex items-center gap-2">
-          <Toolbar role={role} onNew={() => columns[0] && openTaskDialog({ mode: "create", columnId: columns[0].id })} />
+          <Toolbar
+            role={role}
+            onNew={() => columns[0] && openTaskDialog({ mode: "create", columnId: columns[0].id })}
+          />
           <ConnectionStatus status={status} />
         </div>
       </div>
-      {ai && <AiHost boardId={boardId} store={store} columns={columns} names={names} role={role} ai={ai} />}
+      {ai && (
+        <AiHost
+          boardId={boardId}
+          store={store}
+          columns={columns}
+          names={names}
+          role={role}
+          ai={ai}
+        />
+      )}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1 overflow-x-auto pb-2">
           <DndLayer store={store} columns={columns} canMove={canMove}>
@@ -98,7 +132,9 @@ export function Board({ boardId, columns, snapshot, role, names, activity, ai, a
                   names={names}
                   canCreate={canCreate}
                   onAdd={(columnId) => openTaskDialog({ mode: "create", columnId })}
-                  onOpen={canUpdate ? (taskId) => openTaskDialog({ mode: "edit", taskId }) : undefined}
+                  onOpen={
+                    canUpdate ? (taskId) => openTaskDialog({ mode: "edit", taskId }) : undefined
+                  }
                   canMove={canMove}
                 />
               ))}
@@ -107,7 +143,13 @@ export function Board({ boardId, columns, snapshot, role, names, activity, ai, a
         </div>
         <aside className="w-full shrink-0 lg:w-72">{activity}</aside>
       </div>
-      <TaskDialogHost store={store} columns={columns} names={names} role={role} onStale={() => void catchUp().catch(() => undefined)} />
+      <TaskDialogHost
+        store={store}
+        columns={columns}
+        names={names}
+        role={role}
+        onStale={() => void catchUp().catch(() => undefined)}
+      />
     </div>
   );
 }

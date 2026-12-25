@@ -60,11 +60,20 @@ export function Card({ task, assignee, onOpen, canMove }: CardProps) {
     >
       <div className="flex items-start gap-2">
         {canMove && client && task.number > 0 && (
-          <Suspense fallback={<span className="min-h-11 min-w-11 shrink-0 md:min-h-6 md:min-w-6" aria-hidden="true" />}>
+          <Suspense
+            fallback={
+              <span
+                className="min-h-11 min-w-11 shrink-0 md:min-h-6 md:min-w-6"
+                aria-hidden="true"
+              />
+            }
+          >
             <DragHandle taskId={task.id} title={task.title} />
           </Suspense>
         )}
-        {task.number > 0 && <span className="font-mono text-[11px] tabular-nums text-text-3">#{task.number}</span>}
+        {task.number > 0 && (
+          <span className="font-mono text-[11px] tabular-nums text-text-3">#{task.number}</span>
+        )}
         <h4 className="text-[13px] font-medium text-text">{task.title}</h4>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-2">

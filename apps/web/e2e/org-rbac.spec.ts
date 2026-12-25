@@ -1,6 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { demoSignIn, expect, signUp, test } from "./fixtures";
-import { changeRole, createAndOpenBoard, createOrganization, inviteAndCopyLink } from "./helpers/org-rbac";
+import {
+  changeRole,
+  createAndOpenBoard,
+  createOrganization,
+  inviteAndCopyLink,
+} from "./helpers/org-rbac";
 
 /**
  * PRD flow 1: organization, invitation, roles and isolation across three browser contexts.
@@ -35,7 +40,10 @@ test("invite, accept, demote to viewer, cross-tenant 404, audit trail", async ({
   await expect(b!.getByText("You were invited as Member.")).toBeVisible();
   await b!.getByRole("button", { name: "Accept invitation" }).click();
   await b!.waitForURL(/\/boards$/);
-  await b!.getByRole("link", { name: new RegExp(boardName) }).first().click();
+  await b!
+    .getByRole("link", { name: new RegExp(boardName) })
+    .first()
+    .click();
   await b!.waitForURL(`**${boardPath}`);
   await expect(b!.getByTestId("connection-status")).toHaveText("Live");
   // As a member B can create tasks and the new card has a drag handle (so the later absence is meaningful).

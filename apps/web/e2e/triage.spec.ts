@@ -1,13 +1,20 @@
 import { demoSignIn, expect, test } from "./fixtures";
 
-test("triage: suggestions need approval, approve applies one, evidence is disclosed", async ({ page }) => {
+test("triage: suggestions need approval, approve applies one, evidence is disclosed", async ({
+  page,
+}) => {
   await demoSignIn(page, "avery", "acme");
-  await page.getByRole("link", { name: /Platform Reliability/ }).first().click();
+  await page
+    .getByRole("link", { name: /Platform Reliability/ })
+    .first()
+    .click();
   await page.waitForURL(/\/boards\/[^/]+$/);
   const boardUrl = page.url();
   await page.goto(`${boardUrl}/triage`);
 
-  await expect(page.getByRole("heading", { name: /Backlog triage: Platform Reliability/ })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Backlog triage: Platform Reliability/ }),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: /^Approve suggestion/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Suggest priorities" }).click();

@@ -6,7 +6,11 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 function assertLocalDatabaseUrl(url: string): void {
   const u = new URL(url);
-  if (u.searchParams.has("host") || u.searchParams.has("hostaddr") || !LOCAL_HOSTS.has(u.hostname)) {
+  if (
+    u.searchParams.has("host") ||
+    u.searchParams.has("hostaddr") ||
+    !LOCAL_HOSTS.has(u.hostname)
+  ) {
     throw new Error("e2e refuses a non-local database: DATABASE_URL_TEST must be localhost");
   }
 }

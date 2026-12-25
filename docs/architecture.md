@@ -440,27 +440,27 @@ Scripts: `setup` (fill blank local secrets in `.env`, migrate, roles, seed), `db
 
 One `.env` at the repo root, loaded by `src/lib/root-env.ts`; validated lazily by `src/lib/env.ts` (Zod). Flags are read on the server at runtime; none is `NEXT_PUBLIC`.
 
-| Variable                                                           | Used by            | Notes                                                                             |
-| ------------------------------------------------------------------ | ------------------ | --------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                     | scripts only       | owner role: migrations, role setup, seed. Locally it points at Neon (see ADR-028) |
-| `DATABASE_URL_APP`                                                 | runtime            | `teamboard_app`; required                                                         |
-| `DATABASE_URL_TEST`                                                | Vitest, Playwright | owner on local or CI Postgres; non-local hosts are refused                        |
-| `PG_PORT`                                                          | docker compose     | per-agent port                                                                    |
-| `BETTER_AUTH_SECRET`                                               | runtime            | generated at setup                                                                |
-| `BETTER_AUTH_URL`                                                  | runtime            | optional on Vercel; falls back to `VERCEL_URL`                                    |
-| `AUTH_RATE_LIMIT_SIGN_IN_MAX`, `INVITE_RATE_LIMIT_MAX`             | runtime            | defaults 5 per 60 s and 10 per 10 min; raised in e2e                              |
+| Variable                                                            | Used by            | Notes                                                                              |
+| ------------------------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                      | scripts only       | owner role: migrations, role setup, seed. Locally it points at Neon (see ADR-028)  |
+| `DATABASE_URL_APP`                                                  | runtime            | `teamboard_app`; required                                                          |
+| `DATABASE_URL_TEST`                                                 | Vitest, Playwright | owner on local or CI Postgres; non-local hosts are refused                         |
+| `PG_PORT`                                                           | docker compose     | per-agent port                                                                     |
+| `BETTER_AUTH_SECRET`                                                | runtime            | generated at setup                                                                 |
+| `BETTER_AUTH_URL`                                                   | runtime            | optional on Vercel; falls back to `VERCEL_URL`                                     |
+| `AUTH_RATE_LIMIT_SIGN_IN_MAX`, `INVITE_RATE_LIMIT_MAX`              | runtime            | defaults 5 per 60 s and 10 per 10 min; raised in e2e                               |
 | `ORG_CREATE_`, `BOARD_CREATE_`, `TASK_CREATE_`, `AI_RATE_LIMIT_MAX` | runtime            | defaults 5, 10, 60 and 20 per 10 min and caller (ADR-051); raised in tests and e2e |
-| `BILLING_PROVIDER`                                                 | runtime            | `fake` (default, only value on the deploy) or `stripe`                            |
-| `BILLING_FAKE_WEBHOOK_SECRET`                                      | runtime            | generated at setup; required when the provider is `fake`                          |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`   | runtime            | local only, optional                                                              |
-| `AI_PROVIDER`                                                      | runtime            | `replay` (default), `claude-cli`, `fake`                                          |
-| `CLAUDE_CLI_PATH`                                                  | runtime            | default `claude`; tests point it at a stub                                        |
-| `DAILY_LLM_CALL_LIMIT`, `EVAL_DAILY_LLM_CALL_LIMIT`                | runtime, evals     | defaults 200 and 600                                                              |
-| `REALTIME_TRANSPORT`, `REALTIME_POLL_MS`, `REALTIME_STREAM_MAX_MS` | runtime            | defaults `pg-tail`, 500, 25000                                                    |
-| `DEMO_MODE`                                                        | runtime            | `true` on the public synthetic-data demo and in e2e                                   |
-| `SEED_REFERENCE_DATE`, `SEED_ALLOW_REMOTE`                         | seed               | pinned in tests and e2e; remote seeding is opt-in                                 |
-| `E2E_PORT`                                                         | Playwright         | default 3100                                                                      |
-| `ANTHROPIC_API_KEY_DEMO`, `OTEL_EXPORTER_OTLP_ENDPOINT`            | unused             | only if the A12 cuts are restored                                                 |
+| `BILLING_PROVIDER`                                                  | runtime            | `fake` (default, only value on the deploy) or `stripe`                             |
+| `BILLING_FAKE_WEBHOOK_SECRET`                                       | runtime            | generated at setup; required when the provider is `fake`                           |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`    | runtime            | local only, optional                                                               |
+| `AI_PROVIDER`                                                       | runtime            | `replay` (default), `claude-cli`, `fake`                                           |
+| `CLAUDE_CLI_PATH`                                                   | runtime            | default `claude`; tests point it at a stub                                         |
+| `DAILY_LLM_CALL_LIMIT`, `EVAL_DAILY_LLM_CALL_LIMIT`                 | runtime, evals     | defaults 200 and 600                                                               |
+| `REALTIME_TRANSPORT`, `REALTIME_POLL_MS`, `REALTIME_STREAM_MAX_MS`  | runtime            | defaults `pg-tail`, 500, 25000                                                     |
+| `DEMO_MODE`                                                         | runtime            | `true` on the public synthetic-data demo and in e2e                                |
+| `SEED_REFERENCE_DATE`, `SEED_ALLOW_REMOTE`                          | seed               | pinned in tests and e2e; remote seeding is opt-in                                  |
+| `E2E_PORT`                                                          | Playwright         | default 3100                                                                       |
+| `ANTHROPIC_API_KEY_DEMO`, `OTEL_EXPORTER_OTLP_ENDPOINT`             | unused             | only if the A12 cuts are restored                                                  |
 
 ## 9. Testing strategy
 

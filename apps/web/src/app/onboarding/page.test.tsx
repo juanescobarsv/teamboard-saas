@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ ctx: { user: null, org: null } as { user: unknown; org: unknown } }));
+const state = vi.hoisted(() => ({
+  ctx: { user: null, org: null } as { user: unknown; org: unknown },
+}));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`REDIRECT:${to}`);

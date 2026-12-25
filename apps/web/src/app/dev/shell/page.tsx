@@ -6,7 +6,11 @@ import { Badge, EmptyState, Panel } from "@/components/ui";
 export const dynamic = "force-dynamic";
 
 /** Shell harness with synthetic data (no auth). 404 unless NODE_ENV=development. `?role=` picks the nav. */
-export default async function ShellHarnessPage({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
+export default async function ShellHarnessPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ role?: string }>;
+}) {
   if (process.env.NODE_ENV !== "development") notFound();
   const { role: raw } = await searchParams;
   const role: Role = ROLES.find((r) => r === raw) ?? "owner";
@@ -21,7 +25,10 @@ export default async function ShellHarnessPage({ searchParams }: { searchParams:
       }
     >
       <Panel title={`Shell harness (${role})`}>
-        <EmptyState title="Page content goes here" description="Synthetic placeholder inside the app shell." />
+        <EmptyState
+          title="Page content goes here"
+          description="Synthetic placeholder inside the app shell."
+        />
       </Panel>
     </Shell>
   );

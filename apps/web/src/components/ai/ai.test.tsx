@@ -19,7 +19,8 @@ import { SafeText, isSameOriginHref } from "./safe-text";
 import { readFrames, SummaryView } from "./summary-view";
 
 beforeAll(() => {
-  window.matchMedia ??= ((q: string) => ({ matches: false, media: q }) as MediaQueryList) as typeof window.matchMedia;
+  window.matchMedia ??= ((q: string) =>
+    ({ matches: false, media: q }) as MediaQueryList) as typeof window.matchMedia;
 });
 afterEach(() => {
   cleanup();
@@ -44,13 +45,23 @@ const draft = (over: Partial<Draft> = {}): Draft => ({
 });
 
 function makeStore() {
-  const create = vi.fn<TaskActions["create"]>(async () => ({ ok: true as const, data: { events: [], task: { id: "t9", version: 1 } } }));
+  const create = vi.fn<TaskActions["create"]>(async () => ({
+    ok: true as const,
+    data: { events: [], task: { id: "t9", version: 1 } },
+  }));
   const actions: TaskActions = { create, update: vi.fn(), move: vi.fn() };
-  const store = createBoardStore({ boardId: "b1", initial: { seq: 0, name: "B", tasks: {} }, actions });
+  const store = createBoardStore({
+    boardId: "b1",
+    initial: { seq: 0, name: "B", tasks: {} },
+    actions,
+  });
   return { store, create };
 }
 
-function renderDialog(action: (i: { boardId: string; sentence: string }) => Promise<DraftResponse>, provider = "replay") {
+function renderDialog(
+  action: (i: { boardId: string; sentence: string }) => Promise<DraftResponse>,
+  provider = "replay",
+) {
   const { store, create } = makeStore();
   render(
     <NlDraftDialog
@@ -68,7 +79,8 @@ function renderDialog(action: (i: { boardId: string; sentence: string }) => Prom
   return { create };
 }
 
-const type = (s: string) => fireEvent.change(screen.getByLabelText("Task sentence"), { target: { value: s } });
+const type = (s: string) =>
+  fireEvent.change(screen.getByLabelText("Task sentence"), { target: { value: s } });
 
 describe("NlDraftDialog", () => {
   it("counts to 500, labels replay and lists curated sentences", () => {
@@ -91,7 +103,10 @@ describe("NlDraftDialog", () => {
   it("previews editable fields, lists unresolved ones, and confirms through the board store only", async () => {
     const action = vi.fn(async () => ({
       ok: true as const,
-      data: { status: "ok" as const, draft: draft({ assigneeId: null, unresolved: ["assignee: Zed"] }) },
+      data: {
+        status: "ok" as const,
+        draft: draft({ assigneeId: null, unresolved: ["assignee: Zed"] }),
+      },
     }));
     const { create } = renderDialog(action);
     type("Ship pricing copy, Zed, Friday");
@@ -106,12 +121,20 @@ describe("NlDraftDialog", () => {
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Edited title" } });
     fireEvent.click(screen.getByText("Create task"));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-    expect(create.mock.calls[0]?.[0]).toMatchObject({ boardId: "b1", columnId: "c2", title: "Edited title", priority: "high" });
+    expect(create.mock.calls[0]?.[0]).toMatchObject({
+      boardId: "b1",
+      columnId: "c2",
+      title: "Edited title",
+      priority: "high",
+    });
     expect(action).toHaveBeenCalledTimes(1);
   });
 
   it("shows the fallback note for a plain draft", async () => {
-    renderDialog(async () => ({ ok: true, data: { status: "fallback", draft: draft({ fallback: true }) } }));
+    renderDialog(async () => ({
+      ok: true,
+      data: { status: "fallback", draft: draft({ fallback: true }) },
+    }));
     type("x");
     fireEvent.click(screen.getByText("Draft task"));
     await screen.findByText(/could not be used/);
@@ -120,7 +143,11 @@ describe("NlDraftDialog", () => {
   it("designs replay_miss with the curated sentences and an editable plain draft", async () => {
     renderDialog(async () => ({
       ok: true,
-      data: { status: "replay_miss", draft: draft({ fallback: true }), curatedSentences: ["Fix the flaky checkout test"] },
+      data: {
+        status: "replay_miss",
+        draft: draft({ fallback: true }),
+        curatedSentences: ["Fix the flaky checkout test"],
+      },
     }));
     type("something unknown");
     fireEvent.click(screen.getByText("Draft task"));
@@ -132,7 +159,10 @@ describe("NlDraftDialog", () => {
 
   it.each([
     [{ code: "limit_reached", message: "limit" }, "limit_reached"],
-    [{ code: "unavailable", message: "daily live AI call limit reached (app: 200)" }, "daily_guard"],
+    [
+      { code: "unavailable", message: "daily live AI call limit reached (app: 200)" },
+      "daily_guard",
+    ],
     [{ code: "rate_limited", message: "x" }, "rate_limited"],
     [{ code: "unavailable", message: "x" }, "unavailable"],
   ])("designs the %j state", async (error, failure) => {
@@ -141,7 +171,8 @@ describe("NlDraftDialog", () => {
     fireEvent.click(screen.getByText("Draft task"));
     const alert = await screen.findByRole("alert");
     expect(alert.getAttribute("data-failure")).toBe(failure);
-    if (failure === "limit_reached") expect(screen.getByText("Upgrade your plan").getAttribute("href")).toBe("/billing");
+    if (failure === "limit_reached")
+      expect(screen.getByText("Upgrade your plan").getAttribute("href")).toBe("/billing");
     expect(screen.queryByLabelText("Title")).toBeNull();
   });
 });
@@ -149,14 +180,25 @@ describe("NlDraftDialog", () => {
 describe("AiHost command registration", () => {
   const mount = (role: (typeof ROLES)[number]) => {
     const { store } = makeStore();
-    return render(<AiHost boardId="b1" store={store} columns={columns} names={{ u1: "Avery" }} role={role} ai={{ provider: "replay", sentences: [] }} />);
+    return render(
+      <AiHost
+        boardId="b1"
+        store={store}
+        columns={columns}
+        names={{ u1: "Avery" }}
+        role={role}
+        ai={{ provider: "replay", sentences: [] }}
+      />,
+    );
   };
 
   it("registers both commands with the ai:use permission, visible per the matrix", () => {
     const { unmount } = mount("member");
     const ids = getCommands().map((c) => c.id);
     expect(ids).toEqual(expect.arrayContaining([CREATE_WITH_AI_ID, WEEKLY_SUMMARY_ID]));
-    for (const c of getCommands().filter((c) => [CREATE_WITH_AI_ID, WEEKLY_SUMMARY_ID].includes(c.id))) {
+    for (const c of getCommands().filter((c) =>
+      [CREATE_WITH_AI_ID, WEEKLY_SUMMARY_ID].includes(c.id),
+    )) {
       expect(c.permission).toEqual(["ai", "use"]);
     }
     for (const role of ROLES) {
@@ -172,7 +214,9 @@ describe("AiHost command registration", () => {
     expect(getCommands().map((c) => c.id)).not.toContain(WEEKLY_SUMMARY_ID);
     v.unmount();
     mount("member");
-    void getCommands().find((c) => c.id === WEEKLY_SUMMARY_ID)?.run();
+    void getCommands()
+      .find((c) => c.id === WEEKLY_SUMMARY_ID)
+      ?.run();
     expect(nav.push).toHaveBeenCalledWith("/boards/b1/summary");
   });
 
@@ -191,7 +235,14 @@ describe("AiHost command registration", () => {
     mount("member");
     expect(screen.queryByText("Create task with AI")).toBeNull();
     fireEvent.click(document.body);
-    await import("react").then(({ act }) => act(() => void getCommands().find((c) => c.id === CREATE_WITH_AI_ID)?.run()));
+    await import("react").then(({ act }) =>
+      act(
+        () =>
+          void getCommands()
+            .find((c) => c.id === CREATE_WITH_AI_ID)
+            ?.run(),
+      ),
+    );
     expect(await screen.findByText("Create task with AI")).toBeTruthy();
   });
 });
@@ -203,14 +254,18 @@ describe("SafeText", () => {
     expect(container.textContent).toContain("<img src=x onerror=");
   });
   it("drops remote markdown images", () => {
-    const { container } = render(<p>{SafeText({ text: "![logo](https://evil.example/a.png) done" })}</p>);
+    const { container } = render(
+      <p>{SafeText({ text: "![logo](https://evil.example/a.png) done" })}</p>,
+    );
     expect(container.querySelector("img")).toBeNull();
     expect(container.textContent).not.toContain("evil.example");
   });
   it("keeps only same-origin links", () => {
     const { container } = render(
       <p>
-        {SafeText({ text: "[js](javascript:alert(1)) [ext](https://evil.example) [proto](//evil.example) [ok](/boards/b1?task=t1)" })}
+        {SafeText({
+          text: "[js](javascript:alert(1)) [ext](https://evil.example) [proto](//evil.example) [ok](/boards/b1?task=t1)",
+        })}
       </p>,
     );
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
@@ -225,13 +280,24 @@ const ndjson = (frames: object[], status = 200) =>
   new Response(frames.map((f) => `${JSON.stringify(f)}\n`).join(""), { status });
 
 describe("SummaryView", () => {
-  const props = { boardId: "b1", boardName: "Q4", taskIds: { T1: "t-one" }, usage: { used: 3, limit: 10 }, canGenerate: true };
+  const props = {
+    boardId: "b1",
+    boardName: "Q4",
+    taskIds: { T1: "t-one" },
+    usage: { used: 3, limit: 10 },
+    canGenerate: true,
+  };
 
   it("streams counts and validated items with task links, flags and the recording label", async () => {
     const fetchImpl = vi.fn(async () =>
       ndjson([
         { type: "counts", created: 4, completed: 2, overdue: 1, truncated: true },
-        { type: "item", kind: "highlight", text: 'Shipped <img src=x onerror="alert(1)"> ![x](https://evil.example/i.png)', citations: ["T1", "T9"] },
+        {
+          type: "item",
+          kind: "highlight",
+          text: 'Shipped <img src=x onerror="alert(1)"> ![x](https://evil.example/i.png)',
+          citations: ["T1", "T9"],
+        },
         { type: "item", kind: "risk", text: "[bad](javascript:alert(1)) risk", citations: [] },
         { type: "flag", reason: "citation_removed", removed: ["T99", "T98"] },
         { type: "done", recording: true, items: 2, ok: true },
@@ -249,7 +315,9 @@ describe("SummaryView", () => {
     expect(screen.getByText("T1").getAttribute("href")).toBe("/boards/b1");
     expect(screen.getByText("T9").tagName).toBe("SPAN");
     expect(container.textContent).toContain("onerror=");
-    expect(JSON.parse((vi.mocked(fetchImpl).mock.calls[0]?.[1]?.body as string))).toEqual({ boardId: "b1" });
+    expect(JSON.parse(vi.mocked(fetchImpl).mock.calls[0]?.[1]?.body as string)).toEqual({
+      boardId: "b1",
+    });
     expect(nav.refresh).toHaveBeenCalled();
   });
 

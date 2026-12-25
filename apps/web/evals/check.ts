@@ -79,7 +79,11 @@ export function checkScores({ runs, targets, required, datasetHash }: CheckInput
   return { ok: failures.size === 0, failures: [...failures], warnings: [...warnings], passes };
 }
 
-export function main(dir: string = RESULTS_DIR, log = console.log, agentDir = AGENT_RESULTS_DIR): number {
+export function main(
+  dir: string = RESULTS_DIR,
+  log = console.log,
+  agentDir = AGENT_RESULTS_DIR,
+): number {
   const outcome = checkScores({
     runs: readRuns(dir),
     targets: TARGETS,

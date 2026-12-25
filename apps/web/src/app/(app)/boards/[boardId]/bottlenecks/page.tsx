@@ -8,7 +8,11 @@ import { usage as aiUsage } from "@/server/endpoints/ai-usage";
 import { snapshot } from "@/server/endpoints/tasks";
 
 /** Sprint bottlenecks: findings backed by the recorded read-only tool calls. */
-export default async function BottlenecksPage({ params }: { params: Promise<{ boardId: string }> }) {
+export default async function BottlenecksPage({
+  params,
+}: {
+  params: Promise<{ boardId: string }>;
+}) {
   const { boardId } = await params;
   const ctx = await resolveOrgContext();
   if (!ctx) redirect("/sign-in");
@@ -16,7 +20,12 @@ export default async function BottlenecksPage({ params }: { params: Promise<{ bo
   if (!snap.ok) {
     const code = snap.error.code;
     if (code === "not_found" || code === "forbidden" || code === "invalid_input") notFound();
-    return <ErrorState title="Bottlenecks could not be loaded" description="Reload the page to try again." />;
+    return (
+      <ErrorState
+        title="Bottlenecks could not be loaded"
+        description="Reload the page to try again."
+      />
+    );
   }
   const usage = await aiUsage.run(ctx, {});
   return (

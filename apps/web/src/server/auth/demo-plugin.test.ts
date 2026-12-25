@@ -1,12 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seed } from "@/db/seed";
-import {
-  DEMO_USERS_BY_ORG,
-  MULTI_ORG_USER,
-  SEED_ORGS,
-  SEED_USERS,
-} from "@/lib/seed-manifest";
+import { DEMO_USERS_BY_ORG, MULTI_ORG_USER, SEED_ORGS, SEED_USERS } from "@/lib/seed-manifest";
 import { createTestDatabase, dbAvailable, type TestDatabase } from "@/test/db-harness";
 import { createAuth } from "./auth";
 import { demoAccounts } from "./demo-plugin";

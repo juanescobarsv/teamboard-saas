@@ -14,7 +14,15 @@ type Frame =
   | ({ type: "item" } & Item)
   | { type: "flag"; reason: "citation_removed"; removed: string[] }
   | { type: "flag"; reason: "line_dropped"; why: string }
-  | { type: "done"; recording: boolean; weekEnding?: string; items: number; ok: boolean; error?: string; noActivity?: boolean };
+  | {
+      type: "done";
+      recording: boolean;
+      weekEnding?: string;
+      items: number;
+      ok: boolean;
+      error?: string;
+      noActivity?: boolean;
+    };
 
 export type SummaryViewProps = {
   boardId: string;
@@ -27,7 +35,11 @@ export type SummaryViewProps = {
   fetchImpl?: typeof fetch;
 };
 
-const KIND_LABEL: Record<Item["kind"], string> = { highlight: "Highlights", risk: "Risks", next: "Next steps" };
+const KIND_LABEL: Record<Item["kind"], string> = {
+  highlight: "Highlights",
+  risk: "Risks",
+  next: "Next steps",
+};
 const KINDS: Item["kind"][] = ["highlight", "risk", "next"];
 
 /** Parses NDJSON frames as they arrive; a trailing partial line waits for the next chunk. */
@@ -71,9 +83,23 @@ type State = {
   failure?: AiFailure;
 };
 
-const INITIAL: State = { status: "idle", truncated: false, items: [], removed: 0, recording: false, noActivity: false };
+const INITIAL: State = {
+  status: "idle",
+  truncated: false,
+  items: [],
+  removed: 0,
+  recording: false,
+  noActivity: false,
+};
 
-export function SummaryView({ boardId, boardName, taskIds, usage, canGenerate, fetchImpl }: SummaryViewProps) {
+export function SummaryView({
+  boardId,
+  boardName,
+  taskIds,
+  usage,
+  canGenerate,
+  fetchImpl,
+}: SummaryViewProps) {
   const router = useRouter();
   const [s, setS] = useState<State>(INITIAL);
   const abort = useRef<AbortController | null>(null);
@@ -127,7 +153,12 @@ export function SummaryView({ boardId, boardName, taskIds, usage, canGenerate, f
         </Button>
       </div>
 
-      <Meter label="AI actions this month" value={usage.used} max={usage.limit} className="max-w-xs" />
+      <Meter
+        label="AI actions this month"
+        value={usage.used}
+        max={usage.limit}
+        className="max-w-xs"
+      />
 
       {s.status === "failed" && s.failure && <FailureNotice failure={s.failure} subject="board" />}
 
@@ -156,7 +187,8 @@ export function SummaryView({ boardId, boardName, taskIds, usage, canGenerate, f
 
       {s.truncated && (
         <p role="status" className="text-[12px] text-text-2">
-          This board had more activity than fits in one summary. Only the most recent events and tasks were used.
+          This board had more activity than fits in one summary. Only the most recent events and
+          tasks were used.
         </p>
       )}
 
@@ -177,7 +209,12 @@ export function SummaryView({ boardId, boardName, taskIds, usage, canGenerate, f
                         {it.citations.map((c) => {
                           const id = taskIds[c];
                           return id ? (
-                            <a key={c} href={`/boards/${boardId}`} title={`Open the board to find ${c}`} className="font-mono text-accent underline">
+                            <a
+                              key={c}
+                              href={`/boards/${boardId}`}
+                              title={`Open the board to find ${c}`}
+                              className="font-mono text-accent underline"
+                            >
                               {c}
                             </a>
                           ) : (
@@ -208,7 +245,11 @@ export function SummaryView({ boardId, boardName, taskIds, usage, canGenerate, f
 function reduce(p: State, f: Frame): State {
   switch (f.type) {
     case "counts":
-      return { ...p, counts: { created: f.created, completed: f.completed, overdue: f.overdue }, truncated: f.truncated };
+      return {
+        ...p,
+        counts: { created: f.created, completed: f.completed, overdue: f.overdue },
+        truncated: f.truncated,
+      };
     case "item":
       return { ...p, items: [...p.items, { kind: f.kind, text: f.text, citations: f.citations }] };
     case "flag":

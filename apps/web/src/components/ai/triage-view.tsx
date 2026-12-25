@@ -38,9 +38,22 @@ export type TriageViewProps = {
   }) => Promise<ActionResult<unknown>>;
 };
 
-export function TriageView({ boardId, boardName, members, usage, canGenerate, canApply, run = triageRun, apply = triageApply }: TriageViewProps) {
+export function TriageView({
+  boardId,
+  boardName,
+  members,
+  usage,
+  canGenerate,
+  canApply,
+  run = triageRun,
+  apply = triageApply,
+}: TriageViewProps) {
   const router = useRouter();
-  const [state, setState] = useState<{ status: "idle" | "running" | "done" | "failed"; data?: TriageRunResult; failure?: AiFailure }>({ status: "idle" });
+  const [state, setState] = useState<{
+    status: "idle" | "running" | "done" | "failed";
+    data?: TriageRunResult;
+    failure?: AiFailure;
+  }>({ status: "idle" });
   const [rows, setRows] = useState<Record<string, Row>>({});
   const names = new Map(members.map((m) => [m.id, m.name]));
   const who = (id: string | null) => (id ? (names.get(id) ?? "Unknown member") : "Unassigned");
@@ -50,7 +63,9 @@ export function TriageView({ boardId, boardName, members, usage, canGenerate, ca
     setRows({});
     try {
       const res = await run({ boardId });
-      setState(res.ok ? { status: "done", data: res.data } : { status: "failed", failure: failureOf(res) });
+      setState(
+        res.ok ? { status: "done", data: res.data } : { status: "failed", failure: failureOf(res) },
+      );
       if (res.ok) router.refresh(); // refreshes the usage meter
     } catch {
       setState({ status: "failed", failure: "unavailable" });
@@ -80,14 +95,28 @@ export function TriageView({ boardId, boardName, members, usage, canGenerate, ca
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-text">{`Backlog triage: ${boardName}`}</h2>
         <Button variant="primary" onClick={generate} disabled={!canGenerate || busy}>
-          {busy ? "Reading the backlog..." : state.status === "idle" ? "Suggest priorities" : "Run again"}
+          {busy
+            ? "Reading the backlog..."
+            : state.status === "idle"
+              ? "Suggest priorities"
+              : "Run again"}
         </Button>
       </div>
       <p className="max-w-prose text-[12px] text-text-2">
-        An agent reads this board through read-only tools and suggests priorities and owners. Nothing changes until you approve a suggestion. Task text is treated as untrusted data.
+        An agent reads this board through read-only tools and suggests priorities and owners.
+        Nothing changes until you approve a suggestion. Task text is treated as untrusted data.
       </p>
-      <Meter label="AI actions this month" value={usage.used} max={usage.limit} className="max-w-xs" />
-      {!canGenerate && <p role="note" className="text-[12px] text-text-2">Your role cannot run AI features.</p>}
+      <Meter
+        label="AI actions this month"
+        value={usage.used}
+        max={usage.limit}
+        className="max-w-xs"
+      />
+      {!canGenerate && (
+        <p role="note" className="text-[12px] text-text-2">
+          Your role cannot run AI features.
+        </p>
+      )}
 
       {busy && <RunningState label="The agent is reading the backlog" />}
       {state.status === "failed" && state.failure && <RunFailure failure={state.failure} />}
@@ -99,7 +128,10 @@ export function TriageView({ boardId, boardName, members, usage, canGenerate, ca
             <InvalidAnswer />
           ) : data.suggestions.length === 0 ? (
             <Panel title="Suggestions">
-              <EmptyState title="Nothing to change" description="The agent found no open task whose priority or owner it would change." />
+              <EmptyState
+                title="Nothing to change"
+                description="The agent found no open task whose priority or owner it would change."
+              />
             </Panel>
           ) : (
             <Panel title={`Suggestions (${data.suggestions.length})`}>
@@ -108,7 +140,11 @@ export function TriageView({ boardId, boardName, members, usage, canGenerate, ca
                   const row = rows[s.taskId] ?? "pending";
                   const done = row === "applied" || row === "rejected";
                   return (
-                    <li key={s.taskId} data-row={row} className="flex flex-col gap-2 px-3 py-2.5 text-[13px]">
+                    <li
+                      key={s.taskId}
+                      data-row={row}
+                      className="flex flex-col gap-2 px-3 py-2.5 text-[13px]"
+                    >
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-text-3">{`T${s.taskNumber}`}</span>
                         <span className="min-w-0 flex-1 font-medium text-text">
@@ -157,14 +193,19 @@ export function TriageView({ boardId, boardName, members, usage, canGenerate, ca
                         <span role="status" className="text-[12px] text-text-2">
                           {row === "applied" && "Applied and recorded in the audit log."}
                           {row === "rejected" && "Rejected. Nothing changed."}
-                          {row === "failed" && "Could not apply. The task may have changed or you lack access."}
+                          {row === "failed" &&
+                            "Could not apply. The task may have changed or you lack access."}
                         </span>
                       </div>
                     </li>
                   );
                 })}
               </ul>
-              {!canApply && <p className="border-t border-border px-3 py-2 text-[12px] text-text-2">Your role can read suggestions but not apply them.</p>}
+              {!canApply && (
+                <p className="border-t border-border px-3 py-2 text-[12px] text-text-2">
+                  Your role can read suggestions but not apply them.
+                </p>
+              )}
             </Panel>
           )}
           <EvidenceList calls={data.meta.toolCalls} />

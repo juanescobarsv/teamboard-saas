@@ -61,8 +61,8 @@ export function CheckoutClient({
     <Panel title="Checkout" actions={<Badge data-testid="billing-provider">Billing: fake</Badge>}>
       <div className="flex flex-col gap-3 p-3">
         <p className="text-[13px] text-text-2">
-          This is a simulated checkout for the Pro plan. No card is needed and no money moves; the fake
-          provider sends the same signed webhooks Stripe would.
+          This is a simulated checkout for the Pro plan. No card is needed and no money moves; the
+          fake provider sends the same signed webhooks Stripe would.
         </p>
         <p className="font-mono text-[12px] text-text-3">{sessionId}</p>
         {status !== "open" ? (

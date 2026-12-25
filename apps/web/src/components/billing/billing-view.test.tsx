@@ -66,14 +66,21 @@ describe("BillingView", () => {
   });
 
   it("upgrade starts a checkout and navigates to its URL", async () => {
-    actions.startBillingCheckout.mockResolvedValue({ ok: true, data: { url: "/billing/checkout/cs_1" } });
+    actions.startBillingCheckout.mockResolvedValue({
+      ok: true,
+      data: { url: "/billing/checkout/cs_1" },
+    });
     render(<BillingView overview={overview()} events={[]} />);
     fireEvent.click(screen.getByRole("button", { name: "Upgrade to Pro" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/billing/checkout/cs_1"));
   });
 
   it("Pro offers cancel; once cancelling it offers resume and says the plan stays Pro", async () => {
-    const pro = overview({ plan: "pro", hasSubscription: true, currentPeriodEnd: "2026-12-29T00:00:00.000Z" });
+    const pro = overview({
+      plan: "pro",
+      hasSubscription: true,
+      currentPeriodEnd: "2026-12-29T00:00:00.000Z",
+    });
     const { rerender } = render(<BillingView overview={pro} events={[]} />);
     expect(screen.getByText("Renews 2026-12-29 00:00 UTC.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel at period end" }));
@@ -99,7 +106,13 @@ describe("BillingView", () => {
         overview={overview()}
         events={[
           event(),
-          event({ id: "evt_2", status: "received", attempts: 2, hasError: true, processedAt: null }),
+          event({
+            id: "evt_2",
+            status: "received",
+            attempts: 2,
+            hasError: true,
+            processedAt: null,
+          }),
           event({ id: "evt_3", status: "failed", attempts: 5, deliveryCount: 2 }),
         ]}
       />,
@@ -116,11 +129,15 @@ describe("BillingView", () => {
     expect(screen.getAllByTestId("duplicate-badge")).toHaveLength(1);
     expect(screen.getByText("evt_1")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Redeliver evt_3" }));
-    await waitFor(() => expect(actions.redeliverBillingEvent).toHaveBeenCalledWith({ eventId: "evt_3" }));
+    await waitFor(() =>
+      expect(actions.redeliverBillingEvent).toHaveBeenCalledWith({ eventId: "evt_3" }),
+    );
     // The buttons are disabled while the first action's transition is pending.
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     await waitFor(() =>
-      expect((screen.getByRole("button", { name: "Retry due jobs" }) as HTMLButtonElement).disabled).toBe(false),
+      expect(
+        (screen.getByRole("button", { name: "Retry due jobs" }) as HTMLButtonElement).disabled,
+      ).toBe(false),
     );
     fireEvent.click(screen.getByRole("button", { name: "Retry due jobs" }));
     await waitFor(() => expect(actions.retryBillingJobs).toHaveBeenCalled());
@@ -148,7 +165,10 @@ describe("CheckoutClient", () => {
   }, 15_000);
 
   it("reports a used session and offers no payment for a completed one", async () => {
-    actions.completeBillingFakeCheckout.mockResolvedValue({ ok: false, error: { code: "conflict" } });
+    actions.completeBillingFakeCheckout.mockResolvedValue({
+      ok: false,
+      error: { code: "conflict" },
+    });
     const { unmount } = render(<CheckoutClient sessionId="cs_1" status="open" />);
     fireEvent.click(screen.getByRole("button", { name: "Pay with fake card" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/already used/);

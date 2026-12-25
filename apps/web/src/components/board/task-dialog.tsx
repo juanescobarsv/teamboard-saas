@@ -11,7 +11,8 @@ import { useShortcut } from "@/lib/shortcuts";
 import type { BoardStore } from "./board-store";
 import { positionAt } from "./keyboard";
 
-export type TaskDialogRequest = { mode: "create"; columnId: string } | { mode: "edit"; taskId: string };
+export type TaskDialogRequest =
+  { mode: "create"; columnId: string } | { mode: "edit"; taskId: string };
 
 const listeners = new Set<(r: TaskDialogRequest) => void>();
 
@@ -22,7 +23,11 @@ export function openTaskDialog(request: TaskDialogRequest): void {
 
 /** Same bounds as the `tasks.create` and `tasks.update` endpoints. */
 export const taskFormSchema = z.object({
-  title: z.string().trim().min(1, "Title is required").max(200, "Title must be 200 characters or fewer"),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required")
+    .max(200, "Title must be 200 characters or fewer"),
   description: z.string().max(5000, "Description must be 5000 characters or fewer"),
   assigneeId: z.string(),
   priority: z.enum(PRIORITIES),
@@ -30,9 +35,18 @@ export const taskFormSchema = z.object({
 });
 export type TaskForm = z.infer<typeof taskFormSchema>;
 
-const PRIORITY_OPTIONS = PRIORITIES.map((p) => ({ value: p, label: p[0]!.toUpperCase() + p.slice(1) }));
+const PRIORITY_OPTIONS = PRIORITIES.map((p) => ({
+  value: p,
+  label: p[0]!.toUpperCase() + p.slice(1),
+}));
 
-const blank: TaskForm = { title: "", description: "", assigneeId: "", priority: "medium", dueDate: "" };
+const blank: TaskForm = {
+  title: "",
+  description: "",
+  assigneeId: "",
+  priority: "medium",
+  dueDate: "",
+};
 const fromTask = (t: ViewTask): TaskForm => ({
   title: t.title,
   description: t.description ?? "",
@@ -106,7 +120,10 @@ export function TaskDialogHost({ store, columns, names, role, onStale }: TaskDia
     });
   }, [firstColumn]);
 
-  const task = request?.mode === "edit" ? store.getView().tasks.find((t) => t.id === request.taskId) : undefined;
+  const task =
+    request?.mode === "edit"
+      ? store.getView().tasks.find((t) => t.id === request.taskId)
+      : undefined;
   if (!request || (request.mode === "edit" && !task)) return null;
   return (
     <TaskDialog
@@ -138,14 +155,16 @@ function TaskDialog({
   const [initial] = useState<TaskForm>(() => (task ? fromTask(task) : blank));
   const [form, setForm] = useState<TaskForm>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof TaskForm, string>>>({});
-  const set = <K extends keyof TaskForm>(k: K, v: TaskForm[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const set = <K extends keyof TaskForm>(k: K, v: TaskForm[K]) =>
+    setForm((f) => ({ ...f, [k]: v }));
 
   function submit(e: FormEvent) {
     e.preventDefault();
     const parsed = taskFormSchema.safeParse(form);
     if (!parsed.success) {
       const next: typeof errors = {};
-      for (const issue of parsed.error.issues) next[issue.path[0] as keyof TaskForm] ??= issue.message;
+      for (const issue of parsed.error.issues)
+        next[issue.path[0] as keyof TaskForm] ??= issue.message;
       setErrors(next);
       return;
     }
@@ -158,7 +177,12 @@ function TaskDialog({
         op: {
           kind: "create",
           columnId: request.columnId,
-          position: positionAt(store.getView().tasks, "", request.columnId, Number.MAX_SAFE_INTEGER),
+          position: positionAt(
+            store.getView().tasks,
+            "",
+            request.columnId,
+            Number.MAX_SAFE_INTEGER,
+          ),
           title: value.title,
           description: value.description || null,
           assigneeId: value.assigneeId || null,
@@ -168,24 +192,56 @@ function TaskDialog({
       });
     } else if (task) {
       const patch = diffPatch(initial, value);
-      if (Object.keys(patch).length > 0) void store.dispatch({ mutationId, op: { kind: "update", taskId: task.id, patch } });
+      if (Object.keys(patch).length > 0)
+        void store.dispatch({ mutationId, op: { kind: "update", taskId: task.id, patch } });
     }
     onClose();
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title={request.mode === "create" ? "New task" : "Edit task"}>
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={request.mode === "create" ? "New task" : "Edit task"}
+    >
       <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
-        <Input label="Title" value={form.title} onChange={(e) => set("title", e.target.value)} error={errors.title} data-autofocus required />
-        <Textarea label="Description" value={form.description} onChange={(e) => set("description", e.target.value)} error={errors.description} />
+        <Input
+          label="Title"
+          value={form.title}
+          onChange={(e) => set("title", e.target.value)}
+          error={errors.title}
+          data-autofocus
+          required
+        />
+        <Textarea
+          label="Description"
+          value={form.description}
+          onChange={(e) => set("description", e.target.value)}
+          error={errors.description}
+        />
         <Select
           label="Assignee"
           value={form.assigneeId}
           onChange={(e) => set("assigneeId", e.target.value)}
-          options={[{ value: "", label: "Unassigned" }, ...Object.entries(names).map(([value, label]) => ({ value, label }))]}
+          options={[
+            { value: "", label: "Unassigned" },
+            ...Object.entries(names).map(([value, label]) => ({ value, label })),
+          ]}
         />
-        <Select label="Priority" value={form.priority} onChange={(e) => set("priority", e.target.value as Priority)} options={PRIORITY_OPTIONS} />
-        <Input label="Due date" type="date" value={form.dueDate} onChange={(e) => set("dueDate", e.target.value)} error={errors.dueDate} className="font-mono" />
+        <Select
+          label="Priority"
+          value={form.priority}
+          onChange={(e) => set("priority", e.target.value as Priority)}
+          options={PRIORITY_OPTIONS}
+        />
+        <Input
+          label="Due date"
+          type="date"
+          value={form.dueDate}
+          onChange={(e) => set("dueDate", e.target.value)}
+          error={errors.dueDate}
+          className="font-mono"
+        />
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary">

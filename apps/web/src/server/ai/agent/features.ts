@@ -46,7 +46,12 @@ export function validateTriage(
     const task = byNumber.get(s.taskNumber);
     const assigneeId = s.assigneeId ?? task?.assigneeId ?? null;
     const unchanged = task && s.priority === task.priority && assigneeId === task.assigneeId;
-    if (!task || seen.has(task.number) || unchanged || (s.assigneeId && !memberIds.has(s.assigneeId))) {
+    if (
+      !task ||
+      seen.has(task.number) ||
+      unchanged ||
+      (s.assigneeId && !memberIds.has(s.assigneeId))
+    ) {
       dropped += 1;
       continue;
     }
@@ -78,7 +83,14 @@ export function validateBottlenecks(
   for (const f of out.findings) {
     const proof = [...new Set(f.evidenceSeqs)].flatMap((n) => bySeq.get(n) ?? []);
     if (proof.length === 0) dropped += 1;
-    else items.push({ kind: f.kind, subject: f.subject, summary: f.summary, severity: f.severity, evidence: proof });
+    else
+      items.push({
+        kind: f.kind,
+        subject: f.subject,
+        summary: f.summary,
+        severity: f.severity,
+        evidence: proof,
+      });
   }
   return { items, dropped, invalid: false };
 }

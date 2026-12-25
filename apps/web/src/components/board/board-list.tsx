@@ -25,7 +25,8 @@ export function BoardList({ boards, usage, role }: BoardListProps) {
       </div>
       {atLimit && canCreate && (
         <p role="status" className="text-[13px] text-text-2" data-testid="board-limit-prompt">
-          You have reached the {usage.plan === "free" ? "Free" : "Pro"} plan limit of {usage.limit} boards.{" "}
+          You have reached the {usage.plan === "free" ? "Free" : "Pro"} plan limit of {usage.limit}{" "}
+          boards.{" "}
           <Link href="/billing" className="text-accent underline">
             Upgrade your plan
           </Link>{" "}
@@ -36,7 +37,11 @@ export function BoardList({ boards, usage, role }: BoardListProps) {
         {boards.length === 0 ? (
           <EmptyState
             title="No boards yet"
-            description={canCreate ? "Create a board to start tracking tasks." : "Ask an admin or member to create one."}
+            description={
+              canCreate
+                ? "Create a board to start tracking tasks."
+                : "Ask an admin or member to create one."
+            }
           />
         ) : (
           <ul className="divide-y divide-border">

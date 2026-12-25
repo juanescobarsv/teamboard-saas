@@ -59,7 +59,13 @@ describe("agent runner", () => {
           user: "BOARD_ID: {{BOARD_ID}}",
           ctx,
           boardId: "b1",
-          provider: { id: "claude-cli", generate: async () => Promise.reject(new Error("unused")), stream: () => { throw new Error("unused"); } },
+          provider: {
+            id: "claude-cli",
+            generate: async () => Promise.reject(new Error("unused")),
+            stream: () => {
+              throw new Error("unused");
+            },
+          },
         },
         { secret: SECRET, webDir: "/abs/apps/web", path: stub },
       );
@@ -82,7 +88,10 @@ describe("agent runner", () => {
     it("launches only the read-only MCP tools of the feature, with no built-in tool and a signed token", async () => {
       process.env.STUB_CALLS = "1";
       await run();
-      const { argv, input } = JSON.parse(await readFile(log, "utf8")) as { argv: string[]; input: string };
+      const { argv, input } = JSON.parse(await readFile(log, "utf8")) as {
+        argv: string[];
+        input: string;
+      };
       expect(input).toBe("BOARD_ID: b1"); // the live model gets the real id
       expect(argv[argv.indexOf("--tools") + 1]).toBe("");
       const allowed = argv.slice(argv.indexOf("--allowedTools") + 1, argv.indexOf("--mcp-config"));
@@ -94,7 +103,13 @@ describe("agent runner", () => {
         mcpServers: { teamboard: { args: string[]; env: Record<string, string> } };
       };
       const server = cfg.mcpServers.teamboard;
-      expect(server.args).toEqual(["--dir", "/abs/apps/web", "exec", "tsx", "scripts/mcp-stdio.ts"]);
+      expect(server.args).toEqual([
+        "--dir",
+        "/abs/apps/web",
+        "exec",
+        "tsx",
+        "scripts/mcp-stdio.ts",
+      ]);
       expect(server.env[LAUNCH_TOKEN_ENV]).toMatch(/^tbmcp1\./);
       const token = server.env[LAUNCH_TOKEN_ENV]!.split(".")[1]!;
       const { exp } = JSON.parse(Buffer.from(token, "base64url").toString()) as { exp: number };
@@ -113,7 +128,15 @@ describe("agent runner", () => {
     for (const tools of Object.values(FEATURE_TOOLS)) {
       for (const t of tools) expect(MCP_TOOL_NAMES).toContain(t);
     }
-    expect(() => buildAgentArgs({ feature: "audit_digest", system: "s", mcpConfig: "{}", maxToolCalls: 8, model: "opus" })).toThrow();
+    expect(() =>
+      buildAgentArgs({
+        feature: "audit_digest",
+        system: "s",
+        mcpConfig: "{}",
+        maxToolCalls: 8,
+        model: "opus",
+      }),
+    ).toThrow();
   });
 
   it("in-process path rejects a trace that is not JSON", async () => {
@@ -147,24 +170,60 @@ describe("agent runner", () => {
       expect(v.dropped).toBe(3);
     });
     it("triage accepts an answer wrapped in a code fence", () => {
-      const v = validateTriage("```json\n" + JSON.stringify({ suggestions: [{ taskNumber: 1, priority: "urgent", reason: "r" }] }) + "\n```", tasks, new Set());
+      const v = validateTriage(
+        "```json\n" +
+          JSON.stringify({ suggestions: [{ taskNumber: 1, priority: "urgent", reason: "r" }] }) +
+          "\n```",
+        tasks,
+        new Set(),
+      );
       expect(v.items).toHaveLength(1);
     });
     it("bottlenecks need a successful recorded call", () => {
       const ev = toEvidence(
         [
-          { seq: 1, tool: "column_stats", args: {}, ok: false, errorCode: "x", resultDigest: { sha256: "a", bytes: 1, preview: "p" }, at: "" },
-          { seq: 2, tool: "column_stats", args: {}, ok: true, resultDigest: { sha256: "b", bytes: 1, preview: "p" }, at: "" },
+          {
+            seq: 1,
+            tool: "column_stats",
+            args: {},
+            ok: false,
+            errorCode: "x",
+            resultDigest: { sha256: "a", bytes: 1, preview: "p" },
+            at: "",
+          },
+          {
+            seq: 2,
+            tool: "column_stats",
+            args: {},
+            ok: true,
+            resultDigest: { sha256: "b", bytes: 1, preview: "p" },
+            at: "",
+          },
         ],
         true,
       );
       const f = { kind: "growing_queue", subject: "s", summary: "m", severity: "low" };
-      const v = validateBottlenecks(JSON.stringify({ findings: [{ ...f, evidenceSeqs: [1] }, { ...f, evidenceSeqs: [1, 2] }] }), ev);
+      const v = validateBottlenecks(
+        JSON.stringify({
+          findings: [
+            { ...f, evidenceSeqs: [1] },
+            { ...f, evidenceSeqs: [1, 2] },
+          ],
+        }),
+        ev,
+      );
       expect(v.items).toHaveLength(1);
       expect(v.items[0]!.evidence.map((e) => e.seq)).toEqual([2]);
     });
     it("digest strips unknown citations and drops items left without one", () => {
-      const parsed = parseDigest(JSON.stringify({ items: [{ kind: "risk", text: "t", citations: ["e1", "zz"] }, { kind: "risk", text: "u", citations: ["zz"] }] }))!;
+      const parsed = parseDigest(
+        JSON.stringify({
+          items: [
+            { kind: "risk", text: "t", citations: ["e1", "zz"] },
+            { kind: "risk", text: "u", citations: ["zz"] },
+          ],
+        }),
+      )!;
       const v = validateDigest(parsed, new Set(["e1"]));
       expect(v.items).toEqual([{ kind: "risk", text: "t", citations: ["e1"] }]);
       expect(v.removedCitations).toBe(2);

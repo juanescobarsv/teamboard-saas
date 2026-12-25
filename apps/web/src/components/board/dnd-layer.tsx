@@ -16,7 +16,15 @@ export type DndLayerProps = {
   children: ReactNode;
 };
 
-function Key({ keys, description, run }: { keys: string; description?: string; run: () => boolean }) {
+function Key({
+  keys,
+  description,
+  run,
+}: {
+  keys: string;
+  description?: string;
+  run: () => boolean;
+}) {
   useShortcut(keys, run, { description });
   return null;
 }
@@ -43,7 +51,10 @@ export function DndLayer({ store, columns, canMove, children }: DndLayerProps) {
     if (!plan) return false;
     const column = columns.find((c) => c.id === plan.toColumnId)?.name ?? "column";
     setMessage(`Moved to ${column}, position ${plan.index + 1}.`);
-    void store.dispatch({ mutationId: crypto.randomUUID(), op: { kind: "move", taskId, toColumnId: plan.toColumnId, position: plan.position } });
+    void store.dispatch({
+      mutationId: crypto.randomUUID(),
+      op: { kind: "move", taskId, toColumnId: plan.toColumnId, position: plan.position },
+    });
     setTimeout(() => root.current && focusCard(root.current, taskId), 0);
     return true;
   }
@@ -60,7 +71,14 @@ export function DndLayer({ store, columns, canMove, children }: DndLayerProps) {
   return (
     <div ref={root}>
       {FOCUS_KEYS.map((k) => (
-        <Key key={k.keys} keys={k.keys} description={k.description} run={() => (root.current ? moveFocus(root.current, document.activeElement, k.dir) : false)} />
+        <Key
+          key={k.keys}
+          keys={k.keys}
+          description={k.description}
+          run={() =>
+            root.current ? moveFocus(root.current, document.activeElement, k.dir) : false
+          }
+        />
       ))}
       {MOVE_KEYS.map((k) => (
         <Key

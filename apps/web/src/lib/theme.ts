@@ -29,5 +29,8 @@ export function applyTheme(theme: Theme, doc: Document = document): void {
 /** Client only: current effective theme read from the DOM. */
 export function readTheme(doc: Document = document, win: Window = window): Theme {
   const explicit = parseTheme(doc.documentElement.dataset.theme);
-  return effectiveTheme(explicit, win.matchMedia?.("(prefers-color-scheme: light)").matches ?? false);
+  return effectiveTheme(
+    explicit,
+    win.matchMedia?.("(prefers-color-scheme: light)").matches ?? false,
+  );
 }

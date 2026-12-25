@@ -35,13 +35,7 @@ import { limitWrites } from "@/server/kit/write-limits";
 import { publishBoardEvent } from "@/server/realtime";
 import { loadDraftContext, loadOrgName, loadTriageTasks } from "@/server/repo/ai-context";
 import { existingAuditIds } from "@/server/repo/audit";
-import {
-  appendEvent,
-  findMutation,
-  getTask,
-  isOrgMember,
-  lockBoard,
-} from "@/server/repo/tasks";
+import { appendEvent, findMutation, getTask, isOrgMember, lockBoard } from "@/server/repo/tasks";
 
 const id = z.string().min(1).max(100);
 const boardInput = z.object({ boardId: id });
@@ -132,7 +126,11 @@ async function finish(
   };
 }
 
-export type TriageRunResult = { meta: AgentRunMeta; invalid: boolean; suggestions: TriageSuggestion[] };
+export type TriageRunResult = {
+  meta: AgentRunMeta;
+  invalid: boolean;
+  suggestions: TriageSuggestion[];
+};
 
 /**
  * `ai.triageRun`: the agent reads the backlog through the read-only MCP tools and proposes
@@ -166,7 +164,12 @@ export const triageRun = defineAction({
           "backlog_triage",
           run,
           { dropped: v.dropped, invalid: v.invalid, count: v.items.length },
-          { action: "ai.triage_generated", targetType: "board", targetId: input.boardId, boardId: input.boardId },
+          {
+            action: "ai.triage_generated",
+            targetType: "board",
+            targetId: input.boardId,
+            boardId: input.boardId,
+          },
         );
         return { meta: info, invalid: v.invalid, suggestions: v.items };
       },
@@ -174,7 +177,11 @@ export const triageRun = defineAction({
   },
 });
 
-export type BottlenecksRunResult = { meta: AgentRunMeta; invalid: boolean; findings: BottleneckFinding[] };
+export type BottlenecksRunResult = {
+  meta: AgentRunMeta;
+  invalid: boolean;
+  findings: BottleneckFinding[];
+};
 
 /** `ai.bottlenecksRun`: findings backed by the recorded tool calls; read-only. */
 export const bottlenecksRun = defineAction({
@@ -199,7 +206,12 @@ export const bottlenecksRun = defineAction({
           "sprint_bottlenecks",
           run,
           { dropped: v.dropped, invalid: v.invalid, count: v.items.length },
-          { action: "ai.bottlenecks_generated", targetType: "board", targetId: input.boardId, boardId: input.boardId },
+          {
+            action: "ai.bottlenecks_generated",
+            targetType: "board",
+            targetId: input.boardId,
+            boardId: input.boardId,
+          },
         );
         return { meta: info, invalid: v.invalid, findings: v.items };
       },
@@ -245,9 +257,19 @@ export const auditDigest = defineAction({
           "audit_digest",
           run,
           { dropped: v.dropped + v.removedCitations, invalid: v.invalid, count: v.items.length },
-          { action: "ai.audit_digest_generated", targetType: "organization", targetId: ctx.organizationId, boardId: null },
+          {
+            action: "ai.audit_digest_generated",
+            targetType: "organization",
+            targetId: ctx.organizationId,
+            boardId: null,
+          },
         );
-        return { meta: info, invalid: v.invalid, items: v.items, removedCitations: v.removedCitations };
+        return {
+          meta: info,
+          invalid: v.invalid,
+          items: v.items,
+          removedCitations: v.removedCitations,
+        };
       },
     );
   },
@@ -288,7 +310,8 @@ export const triageApply = defineAction({
     const board = await lockBoard(tx, org, input.boardId);
     const mutationId = `triage:${input.source.runId}:${input.taskId}`;
     const prior = await findMutation(tx, org, board.id, mutationId);
-    if (prior) return { events: [prior.event], task: { id: input.taskId, version: 0 }, replayed: true };
+    if (prior)
+      return { events: [prior.event], task: { id: input.taskId, version: 0 }, replayed: true };
 
     // The run must be one of this organization's triage runs (RLS plus the explicit filter).
     const [run] = await tx

@@ -216,7 +216,9 @@ describe.skipIf(!dbAvailable)("members and invitations", () => {
           expect(max).toBe(4);
           // Pro has 25 seats: 4 members + 1 seeded invite + 4 more fits.
           for (let i = 0; i < max; i++) {
-            expect(code(await invite.run(ctx, { email: emailFor() })), `invite ${i + 1}`).toBe("ok");
+            expect(code(await invite.run(ctx, { email: emailFor() })), `invite ${i + 1}`).toBe(
+              "ok",
+            );
           }
           expect(code(await invite.run(ctx, { email: emailFor() }))).toBe("rate_limited");
           expect(code(await invite.run(ctx, { email: emailFor() }))).toBe("rate_limited");
@@ -476,7 +478,9 @@ describe.skipIf(!dbAvailable)("members and invitations", () => {
           readEventsAfter(tx, w.a.id, w.a.board.id, before, 100),
         );
         expect(log.map((e) => e.type)).toEqual(["task.updated", "task.updated"]);
-        expect(log.every((e) => e.actorId === (how === "remove" ? caller.userId : target.id))).toBe(true);
+        expect(log.every((e) => e.actorId === (how === "remove" ? caller.userId : target.id))).toBe(
+          true,
+        );
         engine.catchUp(log.map((e) => toBoardEvent(e)!));
         const after = snapshotToState(await load());
         expect(engine.getConfirmed()).toEqual(after);

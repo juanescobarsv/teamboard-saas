@@ -2,7 +2,13 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ROLES } from "@teamboard/shared/roles";
 import { can } from "@teamboard/shared/permissions";
-import { commandsFor, getCommands, registerCommand, subscribeCommands, useCommands } from "./commands";
+import {
+  commandsFor,
+  getCommands,
+  registerCommand,
+  subscribeCommands,
+  useCommands,
+} from "./commands";
 
 const run = () => undefined;
 
@@ -24,7 +30,11 @@ describe("command bus", () => {
     const snap = getCommands();
     expect(getCommands()).toBe(snap);
     const b = registerCommand({ id: "t.b", title: "two", permission: null, run });
-    expect(getCommands().filter((c) => c.id === "t.b").map((c) => c.title)).toEqual(["two"]);
+    expect(
+      getCommands()
+        .filter((c) => c.id === "t.b")
+        .map((c) => c.title),
+    ).toEqual(["two"]);
     a(); // stale unregister must not remove the replacement
     expect(getCommands().some((c) => c.title === "two")).toBe(true);
     b();

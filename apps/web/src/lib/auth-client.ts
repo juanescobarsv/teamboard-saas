@@ -5,7 +5,11 @@ export const authClient = createAuthClient();
 
 export type AuthFlow = "sign-in" | "sign-up";
 export type AuthFailure = { status?: number; code?: string; message?: string } | null | undefined;
-export type AuthFailureView = { kind: "rate_limited" | "error"; title: string; description: string };
+export type AuthFailureView = {
+  kind: "rate_limited" | "error";
+  title: string;
+  description: string;
+};
 
 /** Designed copy for auth failures: never the raw server text. */
 export function describeAuthFailure(error: AuthFailure, flow: AuthFlow): AuthFailureView {

@@ -12,13 +12,19 @@ type Row = {
   at: string;
 };
 
-const mono = (text: string) => <span className="font-mono text-[12px] tabular-nums text-text-2">{text}</span>;
+const mono = (text: string) => (
+  <span className="font-mono text-[12px] tabular-nums text-text-2">{text}</span>
+);
 
 const columns: TableColumn<Row>[] = [
   { key: "actor", header: "Actor" },
   { key: "action", header: "Action" },
   { key: "target", header: "Target", render: (r) => mono(r.target) },
-  { key: "summary", header: "Change", render: (r) => <span className="text-text-2">{r.summary}</span> },
+  {
+    key: "summary",
+    header: "Change",
+    render: (r) => <span className="text-text-2">{r.summary}</span>,
+  },
   { key: "requestId", header: "Request ID", render: (r) => mono(r.requestId) },
   { key: "at", header: "Time", render: (r) => mono(r.at) },
 ];
@@ -33,7 +39,12 @@ export type AuditTableProps = {
 /** The organization audit log: actor, action, target, change summary, request ID and time. */
 export function AuditTable({ events, names, nextCursor }: AuditTableProps) {
   if (events.length === 0) {
-    return <EmptyState title="No audit events yet" description="Changes to boards, tasks and members appear here." />;
+    return (
+      <EmptyState
+        title="No audit events yet"
+        description="Changes to boards, tasks and members appear here."
+      />
+    );
   }
   const rows: Row[] = events.map((e) => ({
     id: e.id,

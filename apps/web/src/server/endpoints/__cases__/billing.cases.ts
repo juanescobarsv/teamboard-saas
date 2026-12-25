@@ -14,10 +14,28 @@ const fresh = <T>(value: T): T => {
 export default defineCases("billing", {
   "billing.overview": { input: () => ({}), isolation: "own_only" },
   "billing.listEvents": { input: () => ({}), isolation: "own_only" },
-  "billing.startCheckout": { input: () => fresh({}), isolation: "own_only", alsoAllow: ["not_found", "conflict"] },
-  "billing.completeFakeCheckout": { input: () => fresh({ sessionId: "cs_fake_not_ours" }), isolation: "not_found" },
-  "billing.cancel": { input: () => fresh({}), isolation: "own_only", alsoAllow: ["conflict", "not_found"] },
-  "billing.resume": { input: () => fresh({}), isolation: "own_only", alsoAllow: ["conflict", "not_found"] },
-  "billing.redeliver": { input: (w) => fresh({ eventId: w.a.webhookEvent.id }), isolation: "not_found" },
+  "billing.startCheckout": {
+    input: () => fresh({}),
+    isolation: "own_only",
+    alsoAllow: ["not_found", "conflict"],
+  },
+  "billing.completeFakeCheckout": {
+    input: () => fresh({ sessionId: "cs_fake_not_ours" }),
+    isolation: "not_found",
+  },
+  "billing.cancel": {
+    input: () => fresh({}),
+    isolation: "own_only",
+    alsoAllow: ["conflict", "not_found"],
+  },
+  "billing.resume": {
+    input: () => fresh({}),
+    isolation: "own_only",
+    alsoAllow: ["conflict", "not_found"],
+  },
+  "billing.redeliver": {
+    input: (w) => fresh({ eventId: w.a.webhookEvent.id }),
+    isolation: "not_found",
+  },
   "billing.retryJobs": { input: () => ({}), isolation: "own_only" },
 });

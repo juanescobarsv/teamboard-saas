@@ -26,7 +26,12 @@ export function neutralizeData(text: string): string {
   return text.replace(/<\/?\s*task_data\s*>/gi, " ").replace(/[\r\n]+/g, " ");
 }
 
-export type PromptEvent = { dayOffset: number; type: string; taskNumber: number | null; title: string | null };
+export type PromptEvent = {
+  dayOffset: number;
+  type: string;
+  taskNumber: number | null;
+  title: string | null;
+};
 export type PromptTask = {
   number: number;
   title: string;

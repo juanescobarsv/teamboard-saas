@@ -34,7 +34,10 @@ export function Shell({ role, orgSlot, paletteSlot, children }: ShellProps) {
               <ThemeToggle />
             </span>
           </div>
-          <nav aria-label="Main" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible md:p-2">
+          <nav
+            aria-label="Main"
+            className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible md:p-2"
+          >
             {items.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (

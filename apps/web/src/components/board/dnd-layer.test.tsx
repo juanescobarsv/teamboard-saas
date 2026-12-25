@@ -8,8 +8,16 @@ import { SyncEngine, type ViewTask } from "@teamboard/shared/board";
 const toast = vi.hoisted(() => ({ show: vi.fn() }));
 const loaded = vi.hoisted(() => ({ dnd: 0 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
-vi.mock("@/app/_actions/tasks", () => ({ createTask: vi.fn(), updateTask: vi.fn(), moveTask: vi.fn(), loadSnapshot: vi.fn() }));
-vi.mock("@/components/ui/toast", async (orig) => ({ ...(await orig<object>()), useToast: () => toast }));
+vi.mock("@/app/_actions/tasks", () => ({
+  createTask: vi.fn(),
+  updateTask: vi.fn(),
+  moveTask: vi.fn(),
+  loadSnapshot: vi.fn(),
+}));
+vi.mock("@/components/ui/toast", async (orig) => ({
+  ...(await orig<object>()),
+  useToast: () => toast,
+}));
 vi.mock("./use-board-sync", () => ({ useBoardSync: () => "live" }));
 // Counts evaluations of the dnd-kit chunk: it must never load for roles without task:move.
 vi.mock("./dnd-kit-layer", async (orig) => {
@@ -24,7 +32,20 @@ import { listShortcuts } from "@/lib/shortcuts";
 import type { SnapshotData, TaskActions } from "./board-store";
 
 const t = (id: string, columnId: string, position: string): ViewTask =>
-  ({ id, key: id, pending: false, number: 1, title: id, columnId, position, version: 1, description: null, assigneeId: null, priority: "low", dueDate: null }) as ViewTask;
+  ({
+    id,
+    key: id,
+    pending: false,
+    number: 1,
+    title: id,
+    columnId,
+    position,
+    version: 1,
+    description: null,
+    assigneeId: null,
+    priority: "low",
+    dueDate: null,
+  }) as ViewTask;
 
 const snapshot: SnapshotData = {
   board: { id: "b1", name: "Q4" },
@@ -33,9 +54,42 @@ const snapshot: SnapshotData = {
     { id: "c2", name: "Done", position: "a1", isDone: true },
   ],
   tasks: [
-    { id: "t1", number: 1, title: "One", columnId: "c1", position: "a0", version: 4, description: null, assigneeId: null, priority: "low", dueDate: null },
-    { id: "t2", number: 2, title: "Two", columnId: "c1", position: "a1", version: 1, description: null, assigneeId: null, priority: "low", dueDate: null },
-    { id: "t3", number: 3, title: "Three", columnId: "c2", position: "a0", version: 1, description: null, assigneeId: null, priority: "low", dueDate: null },
+    {
+      id: "t1",
+      number: 1,
+      title: "One",
+      columnId: "c1",
+      position: "a0",
+      version: 4,
+      description: null,
+      assigneeId: null,
+      priority: "low",
+      dueDate: null,
+    },
+    {
+      id: "t2",
+      number: 2,
+      title: "Two",
+      columnId: "c1",
+      position: "a1",
+      version: 1,
+      description: null,
+      assigneeId: null,
+      priority: "low",
+      dueDate: null,
+    },
+    {
+      id: "t3",
+      number: 3,
+      title: "Three",
+      columnId: "c2",
+      position: "a0",
+      version: 1,
+      description: null,
+      assigneeId: null,
+      priority: "low",
+      dueDate: null,
+    },
   ],
   lastSeq: 3,
 };
@@ -43,12 +97,25 @@ const columns = snapshot.columns.map((c) => ({ id: c.id, name: c.name }));
 
 function setup(role: (typeof ROLES)[number], actions: Partial<TaskActions> = {}) {
   const all: TaskActions = { create: vi.fn(), update: vi.fn(), move: vi.fn(), ...actions };
-  const utils = render(<Board boardId="b1" columns={columns} snapshot={snapshot} role={role} names={{}} activity={null} actions={all} />);
+  const utils = render(
+    <Board
+      boardId="b1"
+      columns={columns}
+      snapshot={snapshot}
+      role={role}
+      names={{}}
+      activity={null}
+      actions={all}
+    />,
+  );
   return { ...utils, actions: all };
 }
-const card = (title: string) => screen.getAllByTestId("task-card").find((c) => c.textContent?.includes(title))!;
+const card = (title: string) =>
+  screen.getAllByTestId("task-card").find((c) => c.textContent?.includes(title))!;
 const order = (col: string) =>
-  [...document.querySelectorAll(`[data-column-id="${col}"] [data-testid="task-card"] h4`)].map((h) => h.textContent);
+  [...document.querySelectorAll(`[data-column-id="${col}"] [data-testid="task-card"] h4`)].map(
+    (h) => h.textContent,
+  );
 
 beforeEach(() => {
   toast.show.mockReset();
@@ -127,7 +194,15 @@ describe("keyboard", () => {
     card("One").focus();
     fireEvent.keyDown(card("One"), { key: "ArrowRight", altKey: true, shiftKey: true });
     expect(order("c2")).toEqual(["One", "Three"]);
-    expect(move).toHaveBeenCalledWith(expect.objectContaining({ taskId: "t1", expectedVersion: 4, toColumnId: "c2", beforeId: "t3", afterId: null }));
+    expect(move).toHaveBeenCalledWith(
+      expect.objectContaining({
+        taskId: "t1",
+        expectedVersion: 4,
+        toColumnId: "c2",
+        beforeId: "t3",
+        afterId: null,
+      }),
+    );
     expect(screen.getByTestId("move-announcer").textContent).toContain("Done");
     await waitFor(() => expect(document.activeElement).toBe(card("One")));
   });
@@ -137,7 +212,9 @@ describe("keyboard", () => {
     setup("member", { move } as unknown as Partial<TaskActions>);
     card("One").focus();
     fireEvent.keyDown(card("One"), { key: "ArrowDown", altKey: true, shiftKey: true });
-    await waitFor(() => expect(toast.show).toHaveBeenCalledWith(expect.objectContaining({ tone: "error" })));
+    await waitFor(() =>
+      expect(toast.show).toHaveBeenCalledWith(expect.objectContaining({ tone: "error" })),
+    );
     expect(order("c1")).toEqual(["One", "Two"]);
   });
 
@@ -151,7 +228,15 @@ describe("keyboard", () => {
   it("registers every shortcut for the help overlay", () => {
     setup("member");
     const keys = listShortcuts().map((s) => s.keys);
-    for (const k of ["arrowup", "arrowdown", "arrowleft", "arrowright", "alt+shift+arrowup", "alt+shift+arrowright"]) expect(keys).toContain(k);
+    for (const k of [
+      "arrowup",
+      "arrowdown",
+      "arrowleft",
+      "arrowright",
+      "alt+shift+arrowup",
+      "alt+shift+arrowright",
+    ])
+      expect(keys).toContain(k);
   });
 });
 
