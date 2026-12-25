@@ -41,20 +41,18 @@ export async function enqueueJob(
 }
 
 /**
- * Queues again, with a fresh set of attempts, the caller's organization's jobs that ran out of them
- * (one job when `refId` is given). Returns the refs of the requeued jobs.
+ * Queues again, with a fresh set of attempts, those of the given jobs of the caller's organization
+ * that ran out of them. The caller has locked what the jobs refer to.
  */
-export async function requeueFailedJobs(
-  tx: OrgTx,
-  kind: string,
-  refId?: string,
-): Promise<string[]> {
-  const res = await tx.execute<{ ref_id: string }>(sql`
+export async function requeueFailedJobs(tx: OrgTx, kind: string, refIds: string[]): Promise<void> {
+  if (refIds.length === 0) return;
+  await tx.execute(sql`
     update jobs set status = 'queued', attempts = 0, locked_at = null, run_after = now()
     where kind = ${kind} and organization_id = app_org() and status = 'failed'
-      ${refId === undefined ? sql`` : sql`and ref_id = ${refId}`}
-    returning ref_id`);
-  return res.rows.map((r) => r.ref_id);
+      and ref_id in (${sql.join(
+        refIds.map((id) => sql`${id}`),
+        sql`, `,
+      )})`);
 }
 
 /** Marks a job done; the processor calls it inside its own transaction. */

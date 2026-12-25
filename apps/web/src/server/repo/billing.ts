@@ -87,6 +87,25 @@ export async function markWebhookEventFailed(
     .where(and(eq(webhookEvents.id, id), sql`${webhookEvents.status} <> 'processed'`));
 }
 
+/**
+ * Locks the organization's events whose job of `kind` ran out of attempts (or just `id`), in id
+ * order, and returns their ids. Events are always locked before jobs, as the processor does.
+ */
+export async function lockExhaustedEvents(tx: OrgTx, kind: string, id?: string): Promise<string[]> {
+  const rows = await tx
+    .select({ id: webhookEvents.id })
+    .from(webhookEvents)
+    .where(
+      and(
+        id === undefined ? undefined : eq(webhookEvents.id, id),
+        sql`${webhookEvents.id} in (select ref_id from jobs where kind = ${kind} and status = 'failed')`,
+      ),
+    )
+    .orderBy(webhookEvents.id)
+    .for("update");
+  return rows.map((r) => r.id);
+}
+
 /** Back to "retrying" for events whose jobs were queued again; the last error stays visible. */
 export async function reopenWebhookEvents(tx: OrgTx, ids: string[]): Promise<void> {
   if (ids.length === 0) return;

@@ -272,6 +272,27 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
     await w.db.owner.db.execute(sql`delete from jobs where id = 'job-b'`);
   });
 
+  it("retryJobs locks the event before its job, like a delivery and the processor", async () => {
+    const id = w.a.webhookEvent.id;
+    const db = w.db.owner.db;
+    await db.execute(sql`update webhook_events set status = 'failed' where id = ${id}`);
+    await db.execute(sql`insert into jobs (id, kind, organization_id, ref_id, status, attempts)
+      values ('job-order', 'billing.webhook', ${w.a.id}, ${id}, 'failed', 5)`);
+    const ctx = await owner();
+    let retry: Promise<unknown> | undefined;
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select 1 from webhook_events where id = ${id} for update`);
+      retry = retryJobs.run(ctx, {});
+      await new Promise((r) => setTimeout(r, 300));
+      // The waiting Retry must not hold the job already: that is the other half of a deadlock.
+      await tx.execute(sql`select 1 from jobs where id = 'job-order' for update nowait`);
+    });
+    expect(await retry).toMatchObject({ ok: true });
+    await settleBackground();
+    const left = await db.execute(sql`select status from jobs where id = 'job-order'`);
+    expect(left.rows).toEqual([{ status: "done" }]);
+  });
+
   it("six concurrent startCheckout calls all settle (a starved pool fails fast instead of hanging)", async () => {
     const ctx = await owner();
     const results = await Promise.all(Array.from({ length: 6 }, () => startCheckout.run(ctx, {})));

@@ -7,6 +7,7 @@ import { systemOrgContext } from "@/server/kit/system-context";
 import {
   getBillingCustomerId,
   getSubscriptionRow,
+  lockExhaustedEvents,
   lockWebhookEvent,
   markWebhookEventFailed,
   markWebhookEventProcessed,
@@ -198,7 +199,9 @@ export function billingJobHandler(provider?: BillingProvider): JobHandler {
 
 /** Gives the organization's webhook events that ran out of attempts (or just one) another run. */
 export async function requeueFailedEvents(tx: OrgTx, eventId?: string): Promise<void> {
-  await reopenWebhookEvents(tx, await requeueFailedJobs(tx, BILLING_JOB_KIND, eventId));
+  const ids = await lockExhaustedEvents(tx, BILLING_JOB_KIND, eventId);
+  await requeueFailedJobs(tx, BILLING_JOB_KIND, ids);
+  await reopenWebhookEvents(tx, ids);
 }
 
 let drainQueue: Promise<unknown> = Promise.resolve();
