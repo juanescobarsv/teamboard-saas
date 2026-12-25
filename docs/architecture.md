@@ -450,6 +450,7 @@ One `.env` at the repo root, loaded by `src/lib/root-env.ts`; validated lazily b
 | `BETTER_AUTH_URL`                                                   | runtime            | optional on Vercel; falls back to `VERCEL_URL`                                     |
 | `AUTH_RATE_LIMIT_SIGN_IN_MAX`, `INVITE_RATE_LIMIT_MAX`              | runtime            | defaults 5 per 60 s and 10 per 10 min; raised in e2e                               |
 | `ORG_CREATE_`, `BOARD_CREATE_`, `TASK_CREATE_`, `AI_RATE_LIMIT_MAX` | runtime            | defaults 5, 10, 60 and 20 per 10 min and caller (ADR-051); raised in tests and e2e |
+| `TASK_EDIT_RATE_LIMIT_MAX`                                          | runtime            | default 300 edits and moves per 10 min and caller (ADR-054); raised likewise       |
 | `BILLING_PROVIDER`                                                  | runtime            | `fake` (default, only value on the deploy) or `stripe`                             |
 | `BILLING_FAKE_WEBHOOK_SECRET`                                       | runtime            | generated at setup; required when the provider is `fake`                           |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`    | runtime            | local only, optional                                                               |

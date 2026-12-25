@@ -10,7 +10,7 @@ import { buildWorld, type World } from "@/server/endpoints/__suites__/harness";
 import { writeAudit } from "./audit";
 import { defineAction } from "./endpoint";
 import { assertWithinLimit, consumeAiAction, PlanLimitReached } from "./limits";
-import { rateLimit } from "./rate-limit";
+import { pruneRateLimits, rateLimit } from "./rate-limit";
 import { systemOrgContext } from "./system-context";
 
 const access = { kind: "org", permission: ["board", "create"] } as const;
@@ -213,6 +213,20 @@ describe.skipIf(!dbAvailable)("kit helpers against Postgres", () => {
         sql`update rate_limits set window_start = now() - interval '1 hour' where key = ${key}`,
       );
       await rateLimit(key, 3, 60, db);
+    });
+
+    it("pruning deletes counters that are over an hour old and keeps the others", async () => {
+      const db = w.db.app.db;
+      const [old, fresh] = [`old-${randomUUID()}`, `fresh-${randomUUID()}`];
+      for (const key of [old, fresh]) await rateLimit(key, 3, 60, db);
+      await w.db.owner.db.execute(
+        sql`update rate_limits set window_start = now() - interval '61 minutes' where key = ${old}`,
+      );
+      await pruneRateLimits(db);
+      const { rows } = await db.execute<{ key: string }>(
+        sql`select key from rate_limits where key in (${old}, ${fresh})`,
+      );
+      expect(rows).toEqual([{ key: fresh }]);
     });
 
     it("counts atomically under concurrency", async () => {

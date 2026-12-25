@@ -52,6 +52,7 @@ export default defineConfig({
             ORG_CREATE_RATE_LIMIT_MAX: "1000",
             BOARD_CREATE_RATE_LIMIT_MAX: "1000",
             TASK_CREATE_RATE_LIMIT_MAX: "1000",
+            TASK_EDIT_RATE_LIMIT_MAX: "1000",
             AI_RATE_LIMIT_MAX: "1000",
           },
           hookTimeout: 30_000,

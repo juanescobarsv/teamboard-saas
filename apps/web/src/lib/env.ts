@@ -17,6 +17,7 @@ const schema = z
     ORG_CREATE_RATE_LIMIT_MAX: z.preprocess(blank, int(5)),
     BOARD_CREATE_RATE_LIMIT_MAX: z.preprocess(blank, int(10)),
     TASK_CREATE_RATE_LIMIT_MAX: z.preprocess(blank, int(60)),
+    TASK_EDIT_RATE_LIMIT_MAX: z.preprocess(blank, int(300)),
     AI_RATE_LIMIT_MAX: z.preprocess(blank, int(20)),
     BILLING_PROVIDER: z.preprocess(blank, z.enum(["fake", "stripe"]).default("fake")),
     BILLING_FAKE_WEBHOOK_SECRET: opt(z.string().min(16)),
