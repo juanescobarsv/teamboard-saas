@@ -9,7 +9,13 @@ const toast = vi.hoisted(() => ({ show: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/app/_actions/tasks", () => ({ createTask: vi.fn(), updateTask: vi.fn(), moveTask: vi.fn(), loadSnapshot: vi.fn() }));
 vi.mock("@/components/ui/toast", async (orig) => ({ ...(await orig<object>()), useToast: () => toast }));
-vi.mock("./use-board-sync", () => ({ useBoardSync: () => "live" }));
+const sync = vi.hoisted(() => ({ engine: null as unknown }));
+vi.mock("./use-board-sync", () => ({
+  useBoardSync: (o: { engine: unknown }) => {
+    sync.engine = o.engine;
+    return "live";
+  },
+}));
 
 import { Board } from "./board";
 import { diffPatch, taskFormSchema } from "./task-dialog";
@@ -146,6 +152,27 @@ describe("edit", () => {
     expect(screen.getByText("Write the spec")).toBeTruthy();
     await waitFor(() => expect(update).toHaveBeenCalledWith({ boardId: "b1", mutationId: expect.any(String), taskId: "t1", expectedVersion: 3, title: "Write the spec" }));
     await waitFor(() => expect(screen.getByText("Write spec")).toBeTruthy());
+  });
+
+  it("keeps another user's edit that arrives while the dialog is open", async () => {
+    const update = vi.fn(() => Promise.resolve(fail("unavailable")));
+    setup("member", { update } as unknown as Partial<TaskActions>);
+    fireEvent.click(screen.getByTestId("task-card"));
+    act(() => {
+      (sync.engine as { receive(e: BoardEvent): unknown }).receive({
+        seq: 3,
+        type: "task.updated",
+        mutationId: null,
+        actorId: "u2",
+        at: "2026-01-01T00:00:00.000Z",
+        payload: { taskId: "t1", version: 4, title: "Their title", description: "Their text" },
+      });
+    });
+    fireEvent.change(screen.getByLabelText("Priority"), { target: { value: "low" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({ boardId: "b1", mutationId: expect.any(String), taskId: "t1", expectedVersion: 4, priority: "low" }),
+    );
   });
 
   it("a viewer's cards do not open", () => {
