@@ -3,6 +3,11 @@ import type { RealtimeTransport } from "./transport";
 
 /** More events than this behind: send `reset` and let the client reload a snapshot. */
 export const RESET_THRESHOLD = 500;
+
+/** Too far behind, or ahead of the board: the database was restored or seeded again. */
+export const needsReset = (cursor: number, head: number): boolean =>
+  cursor > head || head - cursor > RESET_THRESHOLD;
+
 export const RETRY_MS = 300;
 
 export type TailRead = { events: BoardEventRow[]; head: number };
@@ -25,7 +30,7 @@ export const frame = (fields: { id?: number; event?: string; data?: unknown }): 
 
 /**
  * The SSE body: read after the cursor, write frames, wait for a hint or the poll timer, repeat.
- * Ends with `bye` at `maxMs`, with `reset` when too far behind, and silently on abort or cancel.
+ * Ends with `bye` at `maxMs`, with `reset` when the cursor is unusable, and silently on abort or cancel.
  * Every timer and the subscription are released on any exit path.
  */
 export function createEventStream(opts: EventStreamOptions): ReadableStream<Uint8Array> {
@@ -101,7 +106,7 @@ export function createEventStream(opts: EventStreamOptions): ReadableStream<Uint
             const tail = await opts.read(cursor);
             if (stopped) return;
             if (!tail) return finish();
-            if (tail.head - cursor > RESET_THRESHOLD) {
+            if (needsReset(cursor, tail.head)) {
               return finish(frame({ event: "reset", data: { head: tail.head } }));
             }
             for (const event of tail.events) {

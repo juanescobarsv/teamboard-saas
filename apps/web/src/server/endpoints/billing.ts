@@ -12,7 +12,7 @@ import { drainBillingJobs, requeueFailedEvents } from "@/server/billing/processo
 import { writeAudit } from "@/server/kit/audit";
 import { defineAction, defineQuery } from "@/server/kit/endpoint";
 import { countActiveBoards, organizationPlan } from "@/server/repo/boards";
-import { getBillingCustomerId } from "@/server/repo/billing";
+import { getBillingCustomerId, getSubscriptionRow } from "@/server/repo/billing";
 import { seatsInUse } from "@/server/endpoints/members";
 
 const Empty = z.object({});
@@ -106,6 +106,8 @@ export const startCheckout = defineAction({
   input: Empty,
   handler: async (ctx, tx, _input, meta) => {
     const provider = getBillingProvider();
+    // One checkout of the organization at a time: two first ones would each create a customer.
+    await getSubscriptionRow(tx);
     let customerId = await getBillingCustomerId(tx);
     const [mapping] = await tx
       .select({ provider: billingCustomers.provider })

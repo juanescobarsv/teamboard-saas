@@ -76,9 +76,7 @@ describe.skipIf(!dbAvailable)("agent recordings (real Postgres, canonical seed)"
       if (first) {
         const applied = await triageApply.run(ctx, {
           boardId: b.id,
-          taskId: first.taskId,
-          priority: first.priority,
-          assigneeId: first.assigneeId,
+          ...first,
           source: {
             feature: "backlog_triage",
             provider: t.data.meta.provider,

@@ -82,6 +82,7 @@ export const rename = defineAction({
   handler: async (ctx, tx, input, meta) => {
     assertDemoBoardUnlocked(ctx.organizationId, input.boardId);
     const board = await lockBoard(tx, ctx.organizationId, input.boardId);
+    await limitWrites("edit", ctx, meta, tx);
     const from = board.name;
     await setBoardName(tx, ctx.organizationId, board.id, input.name);
     const event = await appendEvent(tx, board, {

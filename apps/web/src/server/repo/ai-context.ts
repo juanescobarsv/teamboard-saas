@@ -42,6 +42,7 @@ export type TriageTask = {
   id: string;
   number: number;
   title: string;
+  version: number;
   priority: "low" | "medium" | "high" | "urgent";
   assigneeId: string | null;
 };
@@ -61,6 +62,7 @@ export async function loadTriageTasks(
       id: tasks.id,
       number: tasks.number,
       title: tasks.title,
+      version: tasks.version,
       priority: tasks.priority,
       assigneeId: tasks.assigneeId,
       completedAt: tasks.completedAt,
@@ -76,6 +78,7 @@ export async function loadTriageTasks(
       id: r.id,
       number: r.number,
       title: r.title,
+      version: r.version,
       priority: r.priority as TriageTask["priority"],
       assigneeId: r.assigneeId,
     }));

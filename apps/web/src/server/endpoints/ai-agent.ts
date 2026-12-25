@@ -10,7 +10,7 @@ import {
 } from "@teamboard/shared/agent";
 import { PRIORITIES } from "@teamboard/shared/board";
 import { can } from "@teamboard/shared/permissions";
-import { Forbidden, InvalidInput, NotFound } from "@teamboard/shared/errors";
+import { Forbidden, InvalidInput, NotFound, Stale } from "@teamboard/shared/errors";
 import { aiCalls, boards, tasks } from "@/db/schema/tenant";
 import { withOrgTx, type OrgTx } from "@/db/tx";
 import { estimateCostUsd, recordAiCall, runCharged } from "@/server/ai";
@@ -28,6 +28,7 @@ import {
   type CliAgentConfig,
 } from "@/server/ai/agent/runner";
 import { agentPrompt, type AgentScope } from "@/server/ai/agent/requests";
+import { isSuggestionProof, signSuggestion } from "@/server/ai/agent/suggestion-proof";
 import type { OrgContext } from "@/server/auth/org-context";
 import { writeAudit } from "@/server/kit/audit";
 import { defineAction } from "@/server/kit/endpoint";
@@ -35,7 +36,7 @@ import { limitWrites } from "@/server/kit/write-limits";
 import { publishBoardEvent } from "@/server/realtime";
 import { loadDraftContext, loadOrgName, loadTriageTasks } from "@/server/repo/ai-context";
 import { existingAuditIds } from "@/server/repo/audit";
-import { appendEvent, findMutation, getTask, isOrgMember, lockBoard } from "@/server/repo/tasks";
+import { appendEvent, findMutation, getTask, lockBoard, lockMember } from "@/server/repo/tasks";
 
 const id = z.string().min(1).max(100);
 const boardInput = z.object({ boardId: id });
@@ -129,7 +130,8 @@ async function finish(
 export type TriageRunResult = {
   meta: AgentRunMeta;
   invalid: boolean;
-  suggestions: TriageSuggestion[];
+  /** `proof` goes back to `ai.triageApply` with the suggestion (see `signSuggestion`). */
+  suggestions: (TriageSuggestion & { proof: string })[];
 };
 
 /**
@@ -171,7 +173,19 @@ export const triageRun = defineAction({
             boardId: input.boardId,
           },
         );
-        return { meta: info, invalid: v.invalid, suggestions: v.items };
+        const origin = {
+          organizationId: ctx.organizationId,
+          boardId: input.boardId,
+          runId: info.runId,
+        };
+        return {
+          meta: info,
+          invalid: v.invalid,
+          suggestions: v.items.map((s) => ({
+            ...s,
+            proof: signSuggestion({ ...origin, ...s }),
+          })),
+        };
       },
     );
   },
@@ -287,32 +301,35 @@ async function boardName(tx: OrgTx, ctx: OrgContext, boardId: string): Promise<s
 /**
  * `ai.triageApply`: a human approves one suggestion. The write goes through the same locked,
  * versioned path as `tasks.update` (board event included) and the audit event
- * `task.triage_applied`, with the suggestion's source, commits in the same transaction. The
+ * `task.triage_applied`, with the suggestion's source, commits in the same transaction. Only the
+ * values the run suggested are accepted, and a task changed since the run is `stale`. The
  * assignee must be a member; a task of another organization is `not_found`. Idempotent per
  * (run, task).
  */
 export const triageApply = defineAction({
   id: "ai.triageApply",
   access: { kind: "org", permission: ["task", "update"] },
-  input: z
-    .object({
-      boardId: id,
-      taskId: id,
-      priority: z.enum(PRIORITIES).optional(),
-      assigneeId: id.nullable().optional(),
-      source: SuggestionSourceSchema,
-    })
-    .refine((v) => v.priority !== undefined || v.assigneeId !== undefined, {
-      message: "nothing to apply",
-    }),
+  input: z.object({
+    boardId: id,
+    taskId: id,
+    version: z.number().int().positive(),
+    priority: z.enum(PRIORITIES),
+    assigneeId: id.nullable(),
+    proof: z.string().max(100),
+    source: SuggestionSourceSchema,
+  }),
   handler: async (ctx, tx, input, meta) => {
     const org = ctx.organizationId;
+    const assignable = !input.assigneeId || (await lockMember(tx, org, input.assigneeId));
     const board = await lockBoard(tx, org, input.boardId);
     const mutationId = `triage:${input.source.runId}:${input.taskId}`;
     const prior = await findMutation(tx, org, board.id, mutationId);
-    if (prior)
-      return { events: [prior.event], task: { id: input.taskId, version: 0 }, replayed: true };
+    if (prior) {
+      const { version } = prior.event.payload as { version: number };
+      return { events: [prior.event], task: { id: input.taskId, version }, replayed: true };
+    }
 
+    await limitWrites("edit", ctx, meta, tx);
     // The run must be one of this organization's triage runs (RLS plus the explicit filter).
     const [run] = await tx
       .select({ provider: aiCalls.provider })
@@ -325,13 +342,16 @@ export const triageApply = defineAction({
         ),
       );
     if (!run) throw new NotFound();
+    const claim = { ...input, organizationId: org, runId: input.source.runId };
+    if (!isSuggestionProof(claim, input.proof)) {
+      throw new InvalidInput("this is not what the run suggested");
+    }
     const task = await getTask(tx, org, board.id, input.taskId);
-    if (input.assigneeId && !(await isOrgMember(tx, org, input.assigneeId))) throw new NotFound();
+    if (task.version !== input.version) throw new Stale();
+    if (!assignable) throw new NotFound();
     if (task.completedAt !== null) throw new InvalidInput("the task is already done");
 
-    const changes: Record<string, unknown> = {};
-    if (input.priority !== undefined) changes.priority = input.priority;
-    if (input.assigneeId !== undefined) changes.assigneeId = input.assigneeId;
+    const changes = { priority: input.priority, assigneeId: input.assigneeId };
     const version = task.version + 1;
     await tx
       .update(tasks)

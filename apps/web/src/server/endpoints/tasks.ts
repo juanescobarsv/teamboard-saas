@@ -14,8 +14,8 @@ import {
   findMutation,
   getColumn,
   getTask,
-  isOrgMember,
   lockBoard,
+  lockMember,
   maxTaskNumber,
   setTaskCounter,
 } from "@/server/repo/tasks";
@@ -44,12 +44,13 @@ function fromEvent(event: BoardEvent, taskId: string | null): TaskMutation {
   };
 }
 
-async function assertAssignee(
+/** Call before `lockBoard` (see `lockMember`). No assignee is always fine. */
+async function lockAssignee(
   tx: OrgTx,
   organizationId: string,
   userId: string | null | undefined,
-) {
-  if (userId && !(await isOrgMember(tx, organizationId, userId))) throw new NotFound();
+): Promise<boolean> {
+  return !userId || (await lockMember(tx, organizationId, userId));
 }
 
 export const snapshot = defineQuery({
@@ -124,13 +125,14 @@ export const create = defineAction({
   }),
   handler: async (ctx, tx, input, meta): Promise<TaskMutation> => {
     const org = ctx.organizationId;
+    const assignable = await lockAssignee(tx, org, input.assigneeId);
     const board = await lockBoard(tx, org, input.boardId);
     const prior = await findMutation(tx, org, board.id, input.mutationId);
     if (prior) return fromEvent(prior.event, prior.taskId);
 
     await limitWrites("task", ctx, meta, tx);
     await getColumn(tx, org, board.id, input.columnId);
-    await assertAssignee(tx, org, input.assigneeId);
+    if (!assignable) throw new NotFound();
 
     const siblings = await columnPositions(tx, org, board.id, input.columnId);
     const position = keyBetween(siblings.at(-1)?.position ?? null, null);
@@ -211,6 +213,7 @@ export const update = defineAction({
     ),
   handler: async (ctx, tx, input, meta): Promise<TaskMutation> => {
     const org = ctx.organizationId;
+    const assignable = await lockAssignee(tx, org, input.assigneeId);
     const board = await lockBoard(tx, org, input.boardId);
     const prior = await findMutation(tx, org, board.id, input.mutationId);
     if (prior) return fromEvent(prior.event, prior.taskId);
@@ -218,7 +221,7 @@ export const update = defineAction({
     await limitWrites("edit", ctx, meta, tx);
     const task = await getTask(tx, org, board.id, input.taskId);
     if (task.version !== input.expectedVersion) throw new Stale();
-    await assertAssignee(tx, org, input.assigneeId);
+    if (!assignable) throw new NotFound();
 
     const changes: Record<string, unknown> = {};
     if (input.title !== undefined) changes.title = input.title;

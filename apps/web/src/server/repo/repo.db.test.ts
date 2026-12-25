@@ -15,7 +15,7 @@ import {
   columnPositions,
   getColumn,
   getTask,
-  isOrgMember,
+  lockMember,
   maxTaskNumber,
   toBoardEvent,
 } from "./tasks";
@@ -132,9 +132,9 @@ describe.skipIf(!dbAvailable)("tenant-scoped repository against Postgres", () =>
       ).rejects.toBeInstanceOf(NotFound);
     });
 
-    it("isOrgMember is true for a member and false for a user of another organization", async () => {
-      expect(await asOrg(w.a.id, (tx) => isOrgMember(tx, w.a.id, w.a.users.viewer.id))).toBe(true);
-      expect(await asOrg(w.a.id, (tx) => isOrgMember(tx, w.a.id, w.b.users.viewer.id))).toBe(false);
+    it("lockMember is true for a member and false for a user of another organization", async () => {
+      expect(await asOrg(w.a.id, (tx) => lockMember(tx, w.a.id, w.a.users.viewer.id))).toBe(true);
+      expect(await asOrg(w.a.id, (tx) => lockMember(tx, w.a.id, w.b.users.viewer.id))).toBe(false);
     });
 
     it("maxTaskNumber is the highest number, and 0 for a board without tasks", async () => {

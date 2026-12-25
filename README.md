@@ -80,7 +80,7 @@ flowchart LR
 
 Detailed diagrams (components, data flows, data model, endpoint kit, deployment) are in [docs/architecture.md](docs/architecture.md).
 
-Key decisions (full list in [docs/decisions.md](docs/decisions.md), ADR-001 to ADR-054):
+Key decisions (full list in [docs/decisions.md](docs/decisions.md), ADR-001 to ADR-056):
 
 - Every query on tenant data filters by an `OrgContext` derived from the session on the server; Postgres RLS is a second layer, and the app connects as a non-owner role. The auth tables (organizations, members, invitations) have no RLS and rely on the filter alone.
 - Board mutation, `board_events` row and audit row commit in one transaction; the realtime transport only says "look again" and clients catch up from the persisted log.

@@ -53,6 +53,8 @@ export const TriageSuggestionSchema = z.object({
   taskId: z.string().min(1).max(100),
   taskNumber: z.number().int().min(1),
   title: z.string(),
+  /** The task's version when the run started; approving a changed task is refused as stale. */
+  version: z.number().int().positive(),
   currentPriority: z.enum(TASK_PRIORITIES),
   currentAssigneeId: z.string().nullable(),
   priority: z.enum(TASK_PRIORITIES),

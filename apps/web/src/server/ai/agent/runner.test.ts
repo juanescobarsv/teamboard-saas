@@ -153,8 +153,8 @@ describe("agent runner", () => {
 
   describe("validators", () => {
     const tasks = [
-      { id: "t1", number: 1, title: "A", priority: "low" as const, assigneeId: null },
-      { id: "t2", number: 2, title: "B", priority: "high" as const, assigneeId: "m1" },
+      { id: "t1", number: 1, title: "A", version: 1, priority: "low" as const, assigneeId: null },
+      { id: "t2", number: 2, title: "B", version: 1, priority: "high" as const, assigneeId: "m1" },
     ];
     it("triage drops no-ops, unknown tasks and non-members", () => {
       const text = JSON.stringify({

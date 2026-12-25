@@ -10,7 +10,10 @@ export default defineCases("ai-agent", {
     input: (w) => ({
       boardId: w.a.board.id,
       taskId: w.a.tasks[0]!.id,
+      version: 1,
       priority: "high",
+      assigneeId: null,
+      proof: "none",
       source: { feature: "backlog_triage", provider: "fake", runId: w.a.aiCall.id },
     }),
     isolation: "not_found",

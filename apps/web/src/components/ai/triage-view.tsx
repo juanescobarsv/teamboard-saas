@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { SuggestionSource, TriageSuggestion } from "@teamboard/shared/agent";
+import type { SuggestionSource } from "@teamboard/shared/agent";
 import { triageApply, triageRun } from "@/app/_actions/ai-agent";
 import { Badge, Button, EmptyState, Meter, Panel } from "@/components/ui";
 import type { TriageRunResult } from "@/server/endpoints/ai-agent";
@@ -20,6 +20,8 @@ import type { AiFailure } from "./states";
 
 type Row = "pending" | "applying" | "applied" | "rejected" | "failed";
 
+type Suggestion = TriageRunResult["suggestions"][number];
+
 export type TriageViewProps = {
   boardId: string;
   boardName: string;
@@ -32,8 +34,10 @@ export type TriageViewProps = {
   apply?: (input: {
     boardId: string;
     taskId: string;
-    priority: TriageSuggestion["priority"];
+    version: number;
+    priority: Suggestion["priority"];
     assigneeId: string | null;
+    proof: string;
     source: SuggestionSource;
   }) => Promise<ActionResult<unknown>>;
 };
@@ -72,14 +76,16 @@ export function TriageView({
     }
   }
 
-  async function approve(s: TriageSuggestion, data: TriageRunResult) {
+  async function approve(s: Suggestion, data: TriageRunResult) {
     setRows((r) => ({ ...r, [s.taskId]: "applying" }));
     try {
       const res = await apply({
         boardId,
         taskId: s.taskId,
+        version: s.version,
         priority: s.priority,
         assigneeId: s.assigneeId,
+        proof: s.proof,
         source: { feature: "backlog_triage", provider: data.meta.provider, runId: data.meta.runId },
       });
       setRows((r) => ({ ...r, [s.taskId]: res.ok ? "applied" : "failed" }));

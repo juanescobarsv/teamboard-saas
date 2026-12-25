@@ -258,3 +258,11 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 ## 2026-12-24 Rate limit hardening
 
 - Task edits and moves are rate limited, addresses are stored as keyed hashes of the network, and old counters are deleted (ADR-054). No database migration.
+
+## 2026-12-25 Concurrency and billing fixes
+
+- Triage approvals keep newer edits and accept only what the run suggested (ADR-055); a repeated approval returns the real task version.
+- A task cannot stay assigned to a member who is removed at that moment (ADR-056).
+- Realtime: a client ahead of the board (restored or reseeded database) reloads its snapshot.
+- Billing: an organization with a renewing subscription cannot be deleted, parallel first checkouts share one customer, Stripe reuses an open checkout session, and webhook event queries filter by organization without relying on RLS.
+- Renaming a board counts as an edit for the write limit. No database migration.

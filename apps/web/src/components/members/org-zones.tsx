@@ -51,7 +51,11 @@ export function OrgZones({ role, orgName }: { role: Role; orgName: string }) {
         return;
       }
       setOpen(false);
-      setError(messageFor(res.error.code));
+      setError(
+        res.error.code === "conflict"
+          ? "This organization has a subscription that renews. Cancel it on the billing page first."
+          : messageFor(res.error.code),
+      );
     });
   }
 

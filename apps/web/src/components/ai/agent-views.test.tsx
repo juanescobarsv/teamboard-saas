@@ -45,6 +45,8 @@ const suggestion = {
   taskId: "t1",
   taskNumber: 12,
   title: "Fix <b>login</b>",
+  version: 4,
+  proof: "signed",
   currentPriority: "low" as const,
   currentAssigneeId: null,
   priority: "urgent" as const,
@@ -88,6 +90,8 @@ describe("TriageView", () => {
     expect(p.apply).toHaveBeenCalledWith({
       boardId: "b1",
       taskId: "t1",
+      version: 4,
+      proof: "signed",
       priority: "urgent",
       assigneeId: "u1",
       source: { feature: "backlog_triage", provider: "replay", runId: "run-1" },

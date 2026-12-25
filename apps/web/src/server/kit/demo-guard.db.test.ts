@@ -192,6 +192,9 @@ describe.skipIf(!dbAvailable)("demo guard (real Postgres, canonical seed)", () =
 
   it("does nothing with DEMO_MODE off: the owner can delete the organization", async () => {
     useDemoMode(false);
+    await db.owner.db.execute(
+      sql`update subscriptions set cancel_at_period_end = true where organization_id = ${owner.organizationId}`,
+    );
     expect(await remove.run(owner, {})).toEqual({ ok: true, data: { deleted: true } });
   });
 });

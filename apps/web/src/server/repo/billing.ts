@@ -58,9 +58,12 @@ export async function upsertWebhookEvent(
   return { inserted: rows[0]?.inserted === true };
 }
 
+const ownEvents = eq(webhookEvents.organizationId, sql`app_org()`);
+const ownEvent = (id: string) => and(ownEvents, eq(webhookEvents.id, id));
+
 /** Locks the event row for the rest of the transaction. Null when it is not visible to the tenant. */
 export async function lockWebhookEvent(tx: OrgTx, id: string): Promise<WebhookEventRow | null> {
-  const [row] = await tx.select().from(webhookEvents).where(eq(webhookEvents.id, id)).for("update");
+  const [row] = await tx.select().from(webhookEvents).where(ownEvent(id)).for("update");
   return row ?? null;
 }
 
@@ -68,7 +71,7 @@ export async function markWebhookEventProcessed(tx: OrgTx, id: string): Promise<
   await tx
     .update(webhookEvents)
     .set({ status: "processed", processedAt: sql`now()`, lastError: null })
-    .where(eq(webhookEvents.id, id));
+    .where(ownEvent(id));
 }
 
 /** Records a failed attempt on the event row (visible on the billing page). */
@@ -84,7 +87,7 @@ export async function markWebhookEventFailed(
   await tx
     .update(webhookEvents)
     .set({ status: terminal ? "failed" : "received", attempts, lastError })
-    .where(and(eq(webhookEvents.id, id), sql`${webhookEvents.status} <> 'processed'`));
+    .where(and(ownEvent(id), sql`${webhookEvents.status} <> 'processed'`));
 }
 
 /**
@@ -97,7 +100,7 @@ export async function lockExhaustedEvents(tx: OrgTx, kind: string, id?: string):
     .from(webhookEvents)
     .where(
       and(
-        id === undefined ? undefined : eq(webhookEvents.id, id),
+        id === undefined ? ownEvents : ownEvent(id),
         sql`${webhookEvents.id} in (select ref_id from jobs where kind = ${kind} and status = 'failed')`,
       ),
     )
@@ -112,7 +115,7 @@ export async function reopenWebhookEvents(tx: OrgTx, ids: string[]): Promise<voi
   await tx
     .update(webhookEvents)
     .set({ status: "received", attempts: 0 })
-    .where(and(inArray(webhookEvents.id, ids), eq(webhookEvents.status, "failed")));
+    .where(and(ownEvents, inArray(webhookEvents.id, ids), eq(webhookEvents.status, "failed")));
 }
 
 export async function getSubscriptionRow(tx: OrgTx): Promise<SubscriptionRow | null> {
@@ -122,6 +125,12 @@ export async function getSubscriptionRow(tx: OrgTx): Promise<SubscriptionRow | n
     .where(eq(subscriptions.organizationId, sql`app_org()`))
     .for("update");
   return row ?? null;
+}
+
+/** Whether the provider will charge this organization again. Locks the subscription row. */
+export async function hasRenewingSubscription(tx: OrgTx): Promise<boolean> {
+  const row = await getSubscriptionRow(tx);
+  return !!row?.subscriptionId && row.plan === "pro" && !row.cancelAtPeriodEnd;
 }
 
 export async function getBillingCustomerId(tx: OrgTx): Promise<string | null> {

@@ -60,6 +60,7 @@ export function validateTriage(
       taskId: task.id,
       taskNumber: task.number,
       title: task.title,
+      version: task.version,
       currentPriority: task.priority,
       currentAssigneeId: task.assigneeId,
       priority: s.priority,

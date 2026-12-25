@@ -209,6 +209,17 @@ describe("danger zone", () => {
     await waitFor(() => expect(actions.deleteOrg).toHaveBeenCalledOnce());
   });
 
+  it("says to cancel the subscription when it blocks the deletion", async () => {
+    actions.deleteOrg.mockResolvedValue({ ok: false, error: { code: "conflict" } });
+    render(<MembersView {...props({ role: "owner" })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete organization" }));
+    fireEvent.change(screen.getByLabelText("Organization name"), {
+      target: { value: "Acme Robotics" },
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete organization" }).at(-1)!);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cancel it on the billing page");
+  });
+
   it("explains the last-owner conflict on leave", async () => {
     actions.leaveOrganization.mockResolvedValue({ ok: false, error: { code: "conflict" } });
     render(<MembersView {...props({ role: "owner" })} />);

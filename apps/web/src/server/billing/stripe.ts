@@ -124,6 +124,13 @@ export class StripeBillingProvider implements BillingProvider {
       if (existing.data.some((s) => isLive(s.status))) {
         throw new Conflict("customer already has a live subscription");
       }
+      // A session stays payable for 24 hours, so a second one could be paid too.
+      const open = await this.client.checkout.sessions.list({
+        customer: input.customerId,
+        status: "open",
+        limit: 1,
+      });
+      if (open.data[0]) return projectSession(open.data[0]);
       const bucket = Math.floor(this.now() / CHECKOUT_BUCKET_MS);
       const session = await this.client.checkout.sessions.create(
         {

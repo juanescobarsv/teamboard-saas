@@ -53,6 +53,7 @@ function openTasks(c: AgentCase, ids: CaseIds) {
       id: ids.task(n),
       number: n,
       title: resolveText(title, ids),
+      version: 1,
       priority,
       assigneeId: assignee ? ids.user(assignee) : null,
     }));

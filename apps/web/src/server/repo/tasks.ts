@@ -223,14 +223,18 @@ export async function getColumn(
   return row;
 }
 
-/** Whether `userId` is a member of the organization (the auth `member` table, read-only). */
-export async function isOrgMember(
+/**
+ * Whether `userId` is a member of the organization, holding the membership (`FOR KEY SHARE`) until
+ * the transaction ends, so a removal waits for it and then finds the task to unassign. Take it
+ * before `lockBoard`: a removal locks the membership first and the boards second.
+ */
+export async function lockMember(
   tx: OrgTx,
   organizationId: string,
   userId: string,
 ): Promise<boolean> {
   const res = await tx.execute(
-    sql`select 1 from member where organization_id = ${organizationId} and user_id = ${userId} limit 1`,
+    sql`select 1 from member where organization_id = ${organizationId} and user_id = ${userId} for key share`,
   );
   return res.rows.length > 0;
 }
