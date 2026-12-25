@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PLAN_LIMITS } from "@teamboard/shared/plan-limits";
 import { dbAvailable } from "@/test/db-harness";
-import { createFakeProvider, createReplayProvider, replayKey } from "@/server/ai";
+import { createFakeProvider, createReplayProvider, LlmError, replayKey } from "@/server/ai";
 import { closeGuardDb } from "@/server/ai/budget";
 import { setActiveProvider } from "@/server/ai/active";
 import { CURATED_SENTENCES } from "@/server/ai/nl-create";
@@ -82,6 +82,43 @@ describe.skipIf(!dbAvailable)("ai.draftTask (real Postgres)", () => {
       ok: false,
       error: { code: "not_found" },
     });
+  });
+
+  it("more drafts than pooled connections run at the same time, and none holds one", async () => {
+    let arrived = 0;
+    let open!: () => void;
+    const all = new Promise<void>((r) => (open = r));
+    const slow = createFakeProvider();
+    slow.generate = async () => {
+      if (++arrived === 7) open();
+      // Every call waits for the last one: a call that blocks another one ends in this error.
+      await Promise.race([
+        all,
+        new Promise((_, no) => setTimeout(() => no(new Error("calls did not overlap")), 3_000)),
+      ]);
+      return { ...json({ title: "x" }), usage: { inputTokens: 1, outputTokens: 1 }, model: "haiku", latencyMs: 1 };
+    };
+    setActiveProvider(slow);
+    const ctx = await w.ctxOf(w.a.users.member);
+    const res = await Promise.all(Array.from({ length: 7 }, () => draftTask.run(ctx, input())));
+    expect(res.map((r) => (r.ok ? r.data.status : r.error.code))).toEqual(Array(7).fill("ok"));
+    expect(await used()).toBe(7);
+  }, 30_000);
+
+  it("a provider failure gives the charge back, and the call is still recorded", async () => {
+    const down = createFakeProvider();
+    down.generate = async () => {
+      throw new LlmError("exit", "down");
+    };
+    setActiveProvider(down);
+    await setUsed(3);
+    const res = await draftTask.run(await w.ctxOf(w.a.users.owner), input("Write the docs"));
+    expect(res).toMatchObject({ ok: true, data: { status: "fallback" } });
+    expect(await used()).toBe(3);
+    expect(
+      await scalar(sql`select count(*)::int as n from ai_calls
+        where organization_id = ${w.a.id} and status = 'unavailable'`),
+    ).toBe(1);
   });
 
   it("rejects a sentence over 500 characters", async () => {

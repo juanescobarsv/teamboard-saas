@@ -85,7 +85,11 @@ describe.skipIf(!dbAvailable)("AI budget and ai_calls against Postgres", () => {
     const live = await withOrgTx(ctx, (tx) =>
       authorizeAiCall(tx, { provider: "claude-cli", bucket: "eval" }),
     );
-    expect(live).toEqual({ monthlyUsed: 1, dailyUsed: 1 });
+    expect(live).toEqual({
+      monthlyUsed: 1,
+      dailyUsed: 1,
+      chargedPeriod: `${new Date().toISOString().slice(0, 7)}-01`,
+    });
     await withOrgTx(ctx, (tx) => authorizeAiCall(tx, { provider: { id: "fake" } }));
     expect(await daily("eval")).toBe(1);
     expect(await daily("app")).toBe(0);

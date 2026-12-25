@@ -3,9 +3,11 @@ import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AGENT_MAX_TOOL_CALLS } from "@teamboard/shared/agent";
 import { dbAvailable } from "@/test/db-harness";
-import { createFakeProvider } from "@/server/ai";
+import { withOrgTx } from "@/db/tx";
+import { createFakeProvider, LlmError } from "@/server/ai";
 import { closeGuardDb } from "@/server/ai/budget";
 import { setActiveProvider } from "@/server/ai/active";
+import { consumeAiAction } from "@/server/kit/limits";
 import { buildWorld, type World } from "./__suites__/harness";
 import { auditDigest, bottlenecksRun, triageApply, triageRun } from "./ai-agent";
 
@@ -324,4 +326,34 @@ describe.skipIf(!dbAvailable)("AI agent features (real Postgres, fake provider)"
     expect(res).toMatchObject({ ok: false, error: { code: "limit_reached" } });
     expect(await rows(sql`select 1 from ai_calls where feature = 'backlog_triage'`)).toHaveLength(0);
   });
+
+  it("a run holds no lock and no connection while the model works, and a failed run costs nothing", async () => {
+    const used = async () =>
+      (
+        await rows<{ n: number }>(sql`select coalesce(sum(count), 0)::int as n from usage_counters
+          where organization_id = ${w.a.id} and period_start = date_trunc('month', now() at time zone 'utc')::date`)
+      )[0]!.n;
+    const slow = createFakeProvider([trace(READS, { suggestions: [] })]);
+    const generate = slow.generate.bind(slow);
+    let during: unknown;
+    slow.generate = async (req) => {
+      during = await Promise.race([
+        withOrgTx(await ctx("admin"), (tx) => consumeAiAction(tx)),
+        new Promise((r) => setTimeout(() => r("blocked"), 2_000)),
+      ]);
+      return generate(req);
+    };
+    setActiveProvider(slow);
+    expect(await triageRun.run(await ctx("member"), { boardId: w.a.board.id })).toMatchObject({ ok: true });
+    expect(during).toBe(2);
+    expect(await used()).toBe(2);
+
+    const down = createFakeProvider();
+    down.generate = async () => {
+      throw new LlmError("exit", "down");
+    };
+    setActiveProvider(down);
+    expect(await triageRun.run(await ctx("member"), { boardId: w.a.board.id })).toMatchObject({ ok: false });
+    expect(await used()).toBe(2);
+  }, 30_000);
 });
