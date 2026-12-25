@@ -257,6 +257,95 @@ describe("RealtimeClient", () => {
     expect(live()).toHaveLength(0);
   });
 
+  it("keeps one polling loop while the stream keeps failing", async () => {
+    let calls = 0;
+    const slow = vi.fn(async () => {
+      calls += 1;
+      await new Promise((r) => setTimeout(r, 100 + ((calls * 370) % 900)));
+      return new Response(JSON.stringify({ events: [], lastSeq: 0 }));
+    });
+    const c = setup(slow, {
+      createEventSource: (u) => {
+        const es = new FakeES(u);
+        setTimeout(() => es.onerror?.({}), 50);
+        return es;
+      },
+    });
+    c.client.start();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    const before = calls;
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(calls - before).toBeLessThanOrEqual((10 * 60_000) / POLL_MS);
+    expect(calls - before).toBeGreaterThan(100);
+    c.client.stop();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("starts one loop when polling stops and restarts while a poll is in flight", async () => {
+    let release: (() => void) | undefined;
+    let hold = false;
+    const fetchImpl = vi.fn(async () => {
+      if (hold) await new Promise<void>((r) => (release = r));
+      return new Response(JSON.stringify({ events: [], lastSeq: 0 }));
+    });
+    const c = setup(fetchImpl);
+    const failTimes = async (n: number) => {
+      for (let i = 0; i < n; i++) {
+        FakeES.all.at(-1)?.onerror?.({});
+        await flush();
+        if (i < n - 1) await vi.advanceTimersByTimeAsync(600);
+      }
+    };
+    c.client.start();
+    await failTimes(3);
+    expect(c.client.getStatus()).toBe("polling");
+    await vi.advanceTimersByTimeAsync(SSE_RETRY_MS - POLL_MS + 1);
+    hold = true;
+    await vi.advanceTimersByTimeAsync(POLL_MS); // the stream retries, and one poll is in flight
+    expect(release).toBeDefined();
+    FakeES.all.at(-1)?.onopen?.({});
+    await failTimes(3);
+    expect(c.client.getStatus()).toBe("polling");
+    hold = false;
+    release!();
+    await flush();
+    const before = fetchImpl.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(POLL_MS * 5);
+    expect(fetchImpl.mock.calls.length - before).toBe(5);
+    c.client.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("backs off when the server says reset and the snapshot cannot be loaded, then recovers", async () => {
+    let down = true;
+    const loadSnapshot = vi.fn(async () => {
+      if (down) throw new Error("snapshot down");
+      return { seq: 700, name: "Fresh", tasks: {} };
+    });
+    const latency = () => new Promise((r) => setTimeout(r, 5));
+    const fetchImpl = vi.fn(async () => {
+      await latency();
+      return new Response(JSON.stringify({ events: [], lastSeq: 0, reset: true }));
+    });
+    const c = setup(fetchImpl, { loadSnapshot });
+    c.client.start();
+    FakeES.all[0]?.onopen?.({});
+    FakeES.all[0]?.emit("reset");
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(loadSnapshot.mock.calls.length).toBeLessThanOrEqual(5);
+    expect(fetchImpl.mock.calls.length).toBeLessThanOrEqual(5);
+    const before = loadSnapshot.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(loadSnapshot.mock.calls.length - before).toBeLessThanOrEqual(60_000 / BACKOFF_MAX_MS + 2);
+    down = false;
+    await vi.advanceTimersByTimeAsync(BACKOFF_MAX_MS + 10);
+    expect(c.engine.seq).toBe(700);
+    expect(FakeES.all.at(-1)?.url).toBe("/api/boards/b1/events?after=700");
+    c.client.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("maps log rows to validated events", () => {
     expect(toBoardEvent(created(2))?.seq).toBe(2);
     expect(toBoardEvent({ seq: 1, type: "nope" })).toBeNull();

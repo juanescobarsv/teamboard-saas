@@ -57,6 +57,10 @@ export class RealtimeClient {
   private failures = 0;
   private stopped = true;
   private polling = false;
+  /** Names the current polling loop; a poll that returns to a newer number ends its own loop. */
+  private pollLoop = 0;
+  /** Snapshot loads that failed since the last one that worked. */
+  private snapshotFailures = 0;
   private busy = false;
   private backoffTimer: ReturnType<typeof setTimeout> | undefined;
   private pollTimer: ReturnType<typeof setTimeout> | undefined;
@@ -114,6 +118,16 @@ export class RealtimeClient {
     this.clearTimers();
     this.closeSource();
     this.polling = false;
+    this.pollLoop += 1;
+  }
+
+  /** Ends the polling loop and its stream retries, also when a poll is in flight. */
+  private stopPolling(): void {
+    this.polling = false;
+    this.pollLoop += 1;
+    clearTimeout(this.pollTimer);
+    clearTimeout(this.retryTimer);
+    this.pollTimer = this.retryTimer = undefined;
   }
 
   private readonly onVisibility = (): void => {
@@ -145,9 +159,7 @@ export class RealtimeClient {
     es.onopen = () => {
       if (this.es !== es) return;
       this.failures = 0;
-      this.polling = false;
-      clearTimeout(this.pollTimer);
-      clearTimeout(this.retryTimer);
+      this.stopPolling();
       this.setStatus("live");
     };
     es.onmessage = (ev) => this.onFrame(ev.data);
@@ -194,15 +206,21 @@ export class RealtimeClient {
   }
 
   private async resetFromSnapshot(): Promise<void> {
+    this.stopPolling();
     this.setStatus("catching-up");
     try {
       if (!this.o.loadSnapshot) throw new Error("no snapshot loader");
       const snapshot = await this.o.loadSnapshot();
       if (this.stopped) return;
       this.o.engine.resetTo(snapshot);
+      this.snapshotFailures = 0;
       this.connect();
     } catch {
-      if (!this.stopped) await this.onFailure();
+      if (this.stopped) return;
+      // The stream would only answer `reset` again, so wait before asking for anything.
+      this.snapshotFailures += 1;
+      this.setStatus("offline");
+      this.schedule(() => void this.recover(), this.snapshotFailures);
     }
   }
 
@@ -246,7 +264,8 @@ export class RealtimeClient {
   }
 
   private async onFailure(): Promise<void> {
-    if (this.stopped) return;
+    // While polling, the loop itself notices a dead session and keeps retrying the stream.
+    if (this.stopped || this.polling) return;
     this.failures += 1;
     // The probe tells a dead session (401) or a removed board (404) from a flaky network.
     const probe = await this.catchUp();
@@ -257,31 +276,37 @@ export class RealtimeClient {
       return;
     }
     this.setStatus("offline");
-    const base = Math.min(BACKOFF_MAX_MS, BACKOFF_MIN_MS * 2 ** (this.failures - 1));
+    this.schedule(() => this.connect(), this.failures);
+  }
+
+  /** Runs `next` after the backoff for `failures` failures in a row: 250 ms to 5 s, with jitter. */
+  private schedule(next: () => void, failures: number): void {
+    const base = Math.min(BACKOFF_MAX_MS, BACKOFF_MIN_MS * 2 ** (failures - 1));
     const rand = (this.o.random ?? Math.random)();
     const delay = Math.min(BACKOFF_MAX_MS, Math.round(base * (0.5 + 0.5 * rand)));
-    this.backoffTimer = setTimeout(() => this.connect(), delay);
+    clearTimeout(this.backoffTimer);
+    this.backoffTimer = setTimeout(next, delay);
   }
 
   private startPolling(): void {
+    this.stopPolling();
     this.polling = true;
+    const loop = this.pollLoop;
     this.setStatus("polling");
     const tick = async () => {
       this.pollTimer = undefined;
       const r = await this.catchUp();
-      if (this.stopped || !this.polling) return;
+      if (this.stopped || loop !== this.pollLoop) return;
       if (r === "reset") return void (await this.resetFromSnapshot());
       this.pollTimer = setTimeout(() => void tick(), POLL_MS);
     };
-    clearTimeout(this.pollTimer);
     this.pollTimer = setTimeout(() => void tick(), POLL_MS);
     const retry = () => {
       this.retryTimer = undefined;
-      if (this.stopped || !this.polling) return;
+      if (this.stopped || loop !== this.pollLoop) return;
       this.connect();
       this.retryTimer = setTimeout(retry, SSE_RETRY_MS);
     };
-    clearTimeout(this.retryTimer);
     this.retryTimer = setTimeout(retry, SSE_RETRY_MS);
   }
 }
