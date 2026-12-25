@@ -576,6 +576,55 @@ describe.skipIf(!dbAvailable)("webhook pipeline", () => {
       expect(ev).toEqual({ status: "failed", attempts: 5 });
     });
 
+    /** Persists one event and lets every attempt fail; returns the event and a time after them all. */
+    const exhaust = async () => {
+      const e = signed("customer.subscription.updated", w.a.customer.id);
+      const body = JSON.parse(e.raw) as { data: { object: { id: string } } };
+      body.data.object.id = subA;
+      const raw = JSON.stringify(body);
+      const deliver = () =>
+        handleWebhookRequest(raw, signPayload(raw, secret(), Date.now()), {
+          provider: fake,
+          schedule: noSchedule,
+        });
+      await deliver();
+      let at = new Date();
+      for (let i = 0; i < 5; i++) {
+        await drainBillingJobs(failing(), () => at);
+        at = new Date(at.getTime() + 2 * 3_600_000);
+      }
+      return { id: e.id, deliver, at };
+    };
+    const statusOf = async (id: string) =>
+      (
+        await w.db.owner.db.execute(
+          sql`select e.status as event, j.status as job, j.attempts from webhook_events e join jobs j on j.ref_id = e.id where e.id = ${id}`,
+        )
+      ).rows[0];
+
+    it("a new delivery of an event that ran out of attempts processes it", async () => {
+      const { id, deliver, at } = await exhaust();
+      expect(await statusOf(id)).toEqual({ event: "failed", job: "failed", attempts: 5 });
+      expect(await deliver()).toMatchObject({ status: 200, outcome: "duplicate" });
+      expect(await statusOf(id)).toEqual({ event: "received", job: "queued", attempts: 0 });
+      expect(await drainBillingJobs(fake, () => at)).toEqual({ claimed: 1, done: 1, failed: 0 });
+      expect(await statusOf(id)).toMatchObject({ event: "processed", job: "done" });
+      expect(await subscriptionOf(w.a.id)).toMatchObject({ subscription_id: subA, plan: "pro" });
+    });
+
+    it("a repeat delivery does not requeue a job that is done or still retrying", async () => {
+      const { id, deliver, at } = await exhaust();
+      await deliver();
+      await drainBillingJobs(failing(), () => at);
+      const retrying = await statusOf(id);
+      expect(retrying).toEqual({ event: "received", job: "queued", attempts: 1 });
+      await deliver();
+      expect(await statusOf(id)).toEqual(retrying);
+      await drainBillingJobs(fake, () => new Date(at.getTime() + 3_600_000));
+      await deliver();
+      expect(await statusOf(id)).toMatchObject({ event: "processed", job: "done" });
+    });
+
     it("a stale lock reclaimed at max attempts fails the job and the event row", async () => {
       const id = await persist();
       const at = new Date();

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { after } from "next/server";
-import { withSystemTx, type Tx } from "@/db/tx";
+import { withSystemTx, type OrgTx, type Tx } from "@/db/tx";
 import { jobs } from "@/db/schema/system";
 
 /** Backoff after attempt 1..5 (architecture 3c): 5 s, 30 s, 2 min, 10 min, 1 h. */
@@ -38,6 +38,23 @@ export async function enqueueJob(
     .insert(jobs)
     .values({ id: randomUUID(), ...job })
     .onConflictDoNothing({ target: [jobs.kind, jobs.refId] });
+}
+
+/**
+ * Queues again, with a fresh set of attempts, the caller's organization's jobs that ran out of them
+ * (one job when `refId` is given). Returns the refs of the requeued jobs.
+ */
+export async function requeueFailedJobs(
+  tx: OrgTx,
+  kind: string,
+  refId?: string,
+): Promise<string[]> {
+  const res = await tx.execute<{ ref_id: string }>(sql`
+    update jobs set status = 'queued', attempts = 0, locked_at = null, run_after = now()
+    where kind = ${kind} and organization_id = app_org() and status = 'failed'
+      ${refId === undefined ? sql`` : sql`and ref_id = ${refId}`}
+    returning ref_id`);
+  return res.rows.map((r) => r.ref_id);
 }
 
 /** Marks a job done; the processor calls it inside its own transaction. */

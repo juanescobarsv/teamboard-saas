@@ -10,12 +10,20 @@ import {
   lockWebhookEvent,
   markWebhookEventFailed,
   markWebhookEventProcessed,
+  reopenWebhookEvents,
   writeSubscription,
   type SubscriptionRow,
   type SubscriptionState,
 } from "@/server/repo/billing";
 import { getBillingProvider } from "./index";
-import { describeError, markJobDone, runDueJobs, type ClaimedJob, type JobHandler } from "./jobs";
+import {
+  describeError,
+  markJobDone,
+  requeueFailedJobs,
+  runDueJobs,
+  type ClaimedJob,
+  type JobHandler,
+} from "./jobs";
 import type { BillingProvider, ProviderSubscription } from "./provider";
 
 export const BILLING_JOB_KIND = "billing.webhook";
@@ -186,6 +194,11 @@ export function billingJobHandler(provider?: BillingProvider): JobHandler {
       );
     },
   };
+}
+
+/** Gives the organization's webhook events that ran out of attempts (or just one) another run. */
+export async function requeueFailedEvents(tx: OrgTx, eventId?: string): Promise<void> {
+  await reopenWebhookEvents(tx, await requeueFailedJobs(tx, BILLING_JOB_KIND, eventId));
 }
 
 let drainQueue: Promise<unknown> = Promise.resolve();

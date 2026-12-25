@@ -3,7 +3,7 @@ import { isHandledEventType } from "@teamboard/shared/billing";
 import { withSystemTx } from "@/db/tx";
 import { resolveBillingOrg, scopeToBillingOrg, upsertWebhookEvent } from "@/server/repo/billing";
 import { getBillingProvider } from "./index";
-import { BILLING_JOB_KIND, drainBillingJobs } from "./processor";
+import { BILLING_JOB_KIND, drainBillingJobs, requeueFailedEvents } from "./processor";
 import { enqueueJob, scheduleBackground } from "./jobs";
 import type { BillingProvider } from "./provider";
 import { verifySignature } from "./signing";
@@ -13,7 +13,7 @@ export type WebhookOutcome =
   | "ignored" // 200: an event type we do not handle (not persisted)
   | "unroutable" // 200: no customer, or one we do not know (not persisted)
   | "received" // 200: persisted and queued
-  | "duplicate"; // 200: already persisted, only delivery_count moved
+  | "duplicate"; // 200: already persisted: delivery_count moves, and a failed job is queued again
 
 export type WebhookResponse = { status: 200 | 400; outcome: WebhookOutcome; eventId?: string };
 
@@ -48,7 +48,8 @@ const defaultLog = (line: Record<string, string>) =>
  *
  * 1. Verify the signature on the raw body (5 minute tolerance). Failure: 400, nothing persisted.
  * 2. Unhandled types and unknown customers: 200, not persisted.
- * 3. One transaction upserts `webhook_events` by event ID and queues a job if the event is new.
+ * 3. One transaction upserts `webhook_events` by event ID and queues a job if the event is new, or
+ *    if it is a repeat of one whose attempts all failed.
  * 4. Acknowledge with 200 and drain the job queue after the response.
  */
 export async function handleWebhookRequest(
@@ -88,6 +89,10 @@ export async function handleWebhookRequest(
     });
     if (inserted) {
       await enqueueJob(tx, { kind: BILLING_JOB_KIND, organizationId, refId: event.id });
+    } else {
+      // The provider sends an event again because it wants it processed; if every attempt has
+      // failed, nothing else would ever pick it up.
+      await requeueFailedEvents(orgTx, event.id);
     }
     return { inserted };
   });
