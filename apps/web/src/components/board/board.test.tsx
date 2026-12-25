@@ -176,3 +176,17 @@ describe("board store ordering", () => {
     expect(calls).toEqual([1, 2]);
   });
 });
+
+describe("createBoardStore", () => {
+  it("never names a card that is still being created as a neighbour of a move", async () => {
+    const move = vi.fn(() => Promise.resolve(fail("unavailable")));
+    const actions = { create: () => new Promise<never>(() => undefined), update: vi.fn(), move };
+    const store = createBoardStore({ boardId: "b1", initial: snapshotToState(snapshot), actions: actions as never });
+    void store.dispatch({
+      mutationId: "MUT-1",
+      op: { kind: "create", columnId: "c1", position: "a1", title: "Pending", description: null, assigneeId: null, priority: "low", dueDate: null },
+    });
+    await store.dispatch({ mutationId: "MUT-2", op: { kind: "move", taskId: "t2", toColumnId: "c1", position: "a2" } });
+    expect(move).toHaveBeenCalledWith(expect.objectContaining({ afterId: "t1", beforeId: null }));
+  });
+});
