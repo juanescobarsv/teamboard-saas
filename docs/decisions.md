@@ -276,3 +276,13 @@ ADR-049 locks the seeded organizations, but on the public demo the seeded users 
 Creating organizations, boards and tasks and running AI are limited per 10 minutes (`server/kit/write-limits.ts`): per user normally, per client address (stored hashed) on the demo, because a per-user limit there would let one visitor block all the others.
 Recorded answers cost nothing, so on the locked organizations they are counted but still served when the monthly quota is used up; live calls are refused, and every other organization keeps ADR-037.
 Accepted: the limits slow a script down, they do not cap the total growth of the demo database, and visitors behind one address share a limit. The address comes from `x-forwarded-for`, which the hosting proxy must set.
+
+## ADR-052 AI requests charge first and refund on failure; no transaction is open during a model call (2026-12-24)
+
+The monthly quota was charged in the request's transaction, which stayed open for the whole model call. The counter row stayed locked, so the AI calls of one organization ran one after another, and each held one of the five pooled connections. Replay answers fast, so the demo did not show it.
+Endpoints that call a model now declare `tx: "own"` in their access and go through `runCharged`: a short transaction loads the input and charges, the model runs with no transaction open, and a second one records the run, or gives the action back if the call failed. A failed run now counts against the 10-minute write limit.
+Accepted: a process that dies during the call leaves one action charged. Rejected: charging after the answer (parallel calls could pass the limit) and a reservation table with expiry (a migration, for one lost action per crash).
+
+## ADR-053 Removing a member is a change to the board, with events (2026-12-24)
+
+`members.remove` and `members.leave` cleared the assignee of the member's tasks without a version or a board event, so open boards kept the old assignee and their cursor said they were current. They now lock each affected board in id order, bump the task versions and append one `task.updated` per task in the same transaction.
