@@ -6,8 +6,8 @@ coverage
 playwright-report
 test-results
 drizzle/meta
-evals/dataset/
-evals/results/
+**/evals/datasets/
+**/evals/results/
 apps/web/src/server/samples/
 docs/openapi.json
 docs/badges/
