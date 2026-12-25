@@ -4,7 +4,8 @@ import type { AiBucket, AiProviderId } from "@teamboard/shared/ai";
 import { createDb, type Db, type DbHandle } from "@/db/client";
 import { getAppDatabaseUrl } from "@/lib/env";
 import type { OrgTx } from "@/db/tx";
-import { consumeAiAction } from "@/server/kit/limits";
+import { isLockedDemoOrg } from "@/server/kit/demo-guard";
+import { consumeAiAction, PlanLimitReached } from "@/server/kit/limits";
 import { isLiveProvider } from "./provider";
 
 export const DEFAULT_DAILY_LIMITS: Record<AiBucket, number> = { app: 200, eval: 600 };
@@ -95,6 +96,21 @@ function dailyLimit(bucket: AiBucket, limits: AuthorizeOptions["limits"]): numbe
 }
 
 /**
+ * On the shared demo organizations a used-up quota does not refuse recorded answers: they cost
+ * nothing, and one visitor could otherwise turn them off for everybody until the next month.
+ */
+async function chargeMonthly(tx: OrgTx, provider: AiProviderId): Promise<number> {
+  try {
+    return await consumeAiAction(tx);
+  } catch (err) {
+    if (!(err instanceof PlanLimitReached) || provider !== "replay") throw err;
+    const res = await tx.execute<{ id: string }>(sql`select app_org() as id`);
+    if (!isLockedDemoOrg(res.rows[0]?.id ?? "")) throw err;
+    return err.current;
+  }
+}
+
+/**
  * Gate in front of every provider call. Consumes one monthly AI action atomically (replay
  * included; throws `PlanLimitReached`, code `limit_reached`), then, for live providers only, one
  * daily-guard unit (throws `DailyGuardExhausted`, code `unavailable`). Both steps run in a
@@ -105,7 +121,7 @@ export async function authorizeAiCall(tx: OrgTx, opts: AuthorizeOptions): Promis
   const id = typeof opts.provider === "string" ? opts.provider : opts.provider.id;
   const bucket = opts.bucket ?? "app";
   return tx.transaction(async (sp) => {
-    const monthlyUsed = await consumeAiAction(sp as OrgTx);
+    const monthlyUsed = await chargeMonthly(sp as OrgTx, id);
     const dailyUsed = isLiveProvider(id)
       ? await consumeDailyGuard(bucket, dailyLimit(bucket, opts.limits), opts.guardDb)
       : null;

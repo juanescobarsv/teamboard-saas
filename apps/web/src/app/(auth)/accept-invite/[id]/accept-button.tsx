@@ -23,7 +23,9 @@ export function AcceptButton({ invitationId }: { invitationId: string }) {
       setError(
         res.error.code === "conflict"
           ? "This invitation can no longer be accepted. You may already be a member."
-          : "Could not accept the invitation. Try again.",
+          : res.error.code === "forbidden"
+            ? "The shared demo users cannot join organizations. Sign up with your own account to try this."
+            : "Could not accept the invitation. Try again.",
       );
     });
   }

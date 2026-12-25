@@ -6,6 +6,7 @@ import type { OrgTx } from "@/db/tx";
 import { boardColumns, boards, tasks } from "@/db/schema/tenant";
 import { writeAudit } from "@/server/kit/audit";
 import { defineAction, defineQuery } from "@/server/kit/endpoint";
+import { limitWrites } from "@/server/kit/write-limits";
 import { publishBoardEvent } from "@/server/realtime";
 import {
   appendEvent,
@@ -121,6 +122,7 @@ export const create = defineAction({
     const prior = await findMutation(tx, org, board.id, input.mutationId);
     if (prior) return fromEvent(prior.event, prior.taskId);
 
+    await limitWrites("task", ctx, meta, tx);
     await getColumn(tx, org, board.id, input.columnId);
     await assertAssignee(tx, org, input.assigneeId);
 

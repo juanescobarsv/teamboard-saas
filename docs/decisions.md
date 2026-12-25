@@ -269,3 +269,10 @@ Accepted risk: a visitor can leave junk tasks or text on a seeded board. There i
 ## ADR-050 The replayed weekly summary belongs to the seeded board, not to its content (2026-12-24)
 
 Under ADR-036 the summary hit its recording only with `SEED_REFERENCE_DATE` set to the seeded date and with an untouched board. The live demo had neither for long. In replay mode a seeded board now always gets its own recording, and the counts window ends at the board's seed instant (its creation time plus the fixed seed age). The page says that the text is a recorded answer for the week ending on that date and leaves out later changes. Other boards still answer `replay_miss`, with a message about boards. Replaces ADR-036.
+
+## ADR-051 Demo users are shared accounts: fixed memberships, per-address limits, replays never run out (2026-12-24)
+
+ADR-049 locks the seeded organizations, but on the public demo the seeded users are shared too. With `DEMO_MODE` on they may no longer create an organization or accept an invitation; a visitor's own account still can. Changing the active organization now affects only the calling session, in every mode.
+Creating organizations, boards and tasks and running AI are limited per 10 minutes (`server/kit/write-limits.ts`): per user normally, per client address (stored hashed) on the demo, because a per-user limit there would let one visitor block all the others.
+Recorded answers cost nothing, so on the locked organizations they are counted but still served when the monthly quota is used up; live calls are refused, and every other organization keeps ADR-037.
+Accepted: the limits slow a script down, they do not cap the total growth of the demo database, and visitors behind one address share a limit. The address comes from `x-forwarded-for`, which the hosting proxy must set.

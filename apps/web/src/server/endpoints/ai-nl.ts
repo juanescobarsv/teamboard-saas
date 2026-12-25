@@ -8,6 +8,7 @@ import { plainDraft, runDraft, type DraftOutcome, type DraftRun } from "@/server
 import { NL_MODEL, SENTENCE_MAX } from "@/server/ai/prompts/nl";
 import { writeAudit } from "@/server/kit/audit";
 import { defineAction } from "@/server/kit/endpoint";
+import { limitWrites } from "@/server/kit/write-limits";
 import { loadDraftContext } from "@/server/repo/ai-context";
 
 /** Thrown inside the quota savepoint to undo the quota charge while still returning a draft. */
@@ -34,6 +35,7 @@ export const draftTask = defineAction({
   }),
   handler: async (ctx, tx, input, meta): Promise<DraftOutcome> => {
     if (!can(ctx.role, "task", "create")) throw new Forbidden();
+    await limitWrites("ai", ctx, meta, tx);
     const { columns, members } = await loadDraftContext(tx, ctx.organizationId, input.boardId);
     const provider = activeProvider();
 

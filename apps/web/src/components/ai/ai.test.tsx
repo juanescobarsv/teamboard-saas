@@ -133,6 +133,7 @@ describe("NlDraftDialog", () => {
   it.each([
     [{ code: "limit_reached", message: "limit" }, "limit_reached"],
     [{ code: "unavailable", message: "daily live AI call limit reached (app: 200)" }, "daily_guard"],
+    [{ code: "rate_limited", message: "x" }, "rate_limited"],
     [{ code: "unavailable", message: "x" }, "unavailable"],
   ])("designs the %j state", async (error, failure) => {
     renderDialog(async () => ({ ok: false, error }));

@@ -12,9 +12,10 @@ import {
   setActiveOrganization,
 } from "@/server/auth/organizations";
 import { writeAudit } from "@/server/kit/audit";
-import { assertDemoOrgUnlocked } from "@/server/kit/demo-guard";
+import { assertDemoOrgUnlocked, assertNotSharedDemoUser } from "@/server/kit/demo-guard";
 import { defineAction, defineQuery } from "@/server/kit/endpoint";
 import { enterOrg, systemOrgContext } from "@/server/kit/system-context";
+import { limitWrites } from "@/server/kit/write-limits";
 
 const Empty = z.object({});
 
@@ -51,6 +52,8 @@ export const create = defineAction({
   access: { kind: "user" },
   input: z.object({ name: z.string().trim().min(1).max(80) }),
   handler: async (ctx, tx, input, meta) => {
+    assertNotSharedDemoUser(ctx.userId);
+    await limitWrites("org", ctx, meta, tx);
     const org = await createOrganizationWithOwner(tx, { userId: ctx.userId, name: input.name });
     const orgTx = await enterOrg(tx, systemOrgContext(org.id, { userId: ctx.userId }));
     await orgTx.insert(subscriptions).values({
@@ -67,7 +70,7 @@ export const create = defineAction({
       summary: { name: org.name },
       requestId: meta.requestId,
     });
-    await setActiveOrganization(tx, ctx.userId, org.id);
+    await setActiveOrganization(tx, ctx, org.id);
     return org;
   },
 });
@@ -78,7 +81,7 @@ export const setActive = defineAction({
   input: z.object({ organizationId: z.string().min(1) }),
   handler: async (ctx, tx, input) => {
     if (!(await membershipRole(tx, ctx.userId, input.organizationId))) throw new NotFound();
-    await setActiveOrganization(tx, ctx.userId, input.organizationId);
+    await setActiveOrganization(tx, ctx, input.organizationId);
     return { organizationId: input.organizationId };
   },
 });

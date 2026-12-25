@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui";
 
-export type AiFailure = "replay_miss" | "limit_reached" | "daily_guard" | "unavailable" | "forbidden" | "error";
+export type AiFailure = "replay_miss" | "limit_reached" | "daily_guard" | "rate_limited" | "unavailable" | "forbidden" | "error";
 
 /** Classifies an error code (and message, for the daily guard) from an action or HTTP result. */
 export function classifyFailure(code: string | undefined, message?: string): AiFailure {
   if (code === "limit_reached") return "limit_reached";
   if (code === "replay_miss") return "replay_miss";
+  if (code === "rate_limited") return "rate_limited";
   if (code === "forbidden") return "forbidden";
   if (code === "unavailable") return /daily/i.test(message ?? "") ? "daily_guard" : "unavailable";
   return "error";
@@ -27,6 +28,11 @@ const COPY: Record<AiFailure, { status: "warning" | "critical"; title: string; b
     status: "warning",
     title: "Daily AI limit reached",
     body: "The shared daily allowance for live AI calls is used up. It resets at 00:00 UTC.",
+  },
+  rate_limited: {
+    status: "warning",
+    title: "Too many AI requests",
+    body: "Wait a few minutes, then try again.",
   },
   unavailable: {
     status: "critical",

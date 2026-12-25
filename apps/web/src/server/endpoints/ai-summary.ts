@@ -14,6 +14,7 @@ import {
 import { SUMMARY_MODEL } from "@/server/ai/prompts/summary";
 import { writeAudit } from "@/server/kit/audit";
 import { defineRoute } from "@/server/kit/endpoint";
+import { limitWrites } from "@/server/kit/write-limits";
 import { logInvocation } from "@/lib/logger";
 import { recordedWeek, seededWeekEnd } from "@/server/ai/recorded-week";
 import { loadBoardCreatedAt, loadSummaryInput } from "@/server/repo/summary";
@@ -62,6 +63,7 @@ export const weeklySummary = defineRoute({
     // second cell, `board:read`, is checked here, mirroring `ai.draftTask`.
     if (!can(ctx.role, "board", "read")) throw new Forbidden();
     const id = await readBoardId(p.boardId, meta.request);
+    await limitWrites("ai", ctx, meta, tx);
     const provider = activeProvider();
     const recorded = provider.id === "replay" ? recordedWeek(id) : null;
     const now = recorded

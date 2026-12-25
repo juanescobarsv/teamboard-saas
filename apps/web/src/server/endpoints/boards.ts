@@ -6,6 +6,7 @@ import { writeAudit } from "@/server/kit/audit";
 import { assertDemoBoardUnlocked } from "@/server/kit/demo-guard";
 import { defineAction, defineQuery } from "@/server/kit/endpoint";
 import { assertWithinLimit } from "@/server/kit/limits";
+import { limitWrites } from "@/server/kit/write-limits";
 import { publishBoardEvent } from "@/server/realtime";
 import {
   archiveBoardRow,
@@ -41,6 +42,7 @@ export const create = defineAction({
   access: { kind: "org", permission: ["board", "create"] },
   input: z.object({ name: Name }),
   handler: async (ctx, tx, input, meta) => {
+    await limitWrites("board", ctx, meta, tx);
     await assertWithinLimit(tx, "boards", () => countActiveBoards(tx, ctx.organizationId));
     const boardId = crypto.randomUUID();
     await tx.insert(boards).values({

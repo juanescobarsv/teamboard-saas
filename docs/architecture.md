@@ -209,7 +209,7 @@ sequenceDiagram
 - The model never sees database IDs: members `m1..`, columns `c1..`, tasks by per-board number `T17`. Aliases outside the request's allowlist are dropped and flagged.
 - NL creation: sentence up to 500 characters; result is a `TaskDraft` with `unresolved` fields; invalid output gets one repair retry, then a plain draft with the sentence as title.
 - Weekly summary: last 7 days, at most 300 events (truncation is flagged); counts (created, completed, overdue) come from SQL and are rendered by the app; the model emits JSON Lines and every line is validated and citation-checked before it is streamed as an NDJSON frame (`item`, `flag`, `counts`, `done`). No activity returns a fixed summary without a model call.
-- Quota: every call (replay included) consumes one monthly AI action; only live providers consume the daily guard (`llm_daily_usage`, bucket `app` or `eval`). A guard refusal consumes no quota.
+- Quota: every call (replay included) consumes one monthly AI action; a used-up quota still allows replay on the shared demo organizations (ADR-051); only live providers consume the daily guard (`llm_daily_usage`, bucket `app` or `eval`). A guard refusal consumes no quota.
 - One `ai_calls` row per request (tokens, latency, API-equivalent cost estimate from a dated price table constant) and one `@opentelemetry/api` span (no-op without an SDK).
 
 ### 3e. MCP server (read-only, ADR-042 to ADR-044)
@@ -449,6 +449,7 @@ One `.env` at the repo root, loaded by `src/lib/root-env.ts`; validated lazily b
 | `BETTER_AUTH_SECRET`                                               | runtime            | generated at setup                                                                |
 | `BETTER_AUTH_URL`                                                  | runtime            | optional on Vercel; falls back to `VERCEL_URL`                                    |
 | `AUTH_RATE_LIMIT_SIGN_IN_MAX`, `INVITE_RATE_LIMIT_MAX`             | runtime            | defaults 5 per 60 s and 10 per 10 min; raised in e2e                              |
+| `ORG_CREATE_`, `BOARD_CREATE_`, `TASK_CREATE_`, `AI_RATE_LIMIT_MAX` | runtime            | defaults 5, 10, 60 and 20 per 10 min and caller (ADR-051); raised in tests and e2e |
 | `BILLING_PROVIDER`                                                 | runtime            | `fake` (default, only value on the deploy) or `stripe`                            |
 | `BILLING_FAKE_WEBHOOK_SECRET`                                      | runtime            | generated at setup; required when the provider is `fake`                          |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`   | runtime            | local only, optional                                                              |

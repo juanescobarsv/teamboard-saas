@@ -27,7 +27,7 @@ import {
 import { getEnv } from "@/lib/env";
 import { getEmailProvider } from "@/server/email/provider";
 import { writeAudit } from "@/server/kit/audit";
-import { assertDemoOrgUnlocked } from "@/server/kit/demo-guard";
+import { assertDemoOrgUnlocked, assertNotSharedDemoUser } from "@/server/kit/demo-guard";
 import { defineAction, defineQuery } from "@/server/kit/endpoint";
 import { assertWithinLimit } from "@/server/kit/limits";
 import { rateLimit } from "@/server/kit/rate-limit";
@@ -230,6 +230,7 @@ export const acceptInvitation = defineAction({
     const inv = await findInvitation(tx, input.invitationId, { lock: true });
     if (!inv || normalizeEmail(inv.email) !== normalizeEmail(ctx.email)) throw new NotFound();
     assertDemoOrgUnlocked(inv.organizationId);
+    assertNotSharedDemoUser(ctx.userId);
     if (!isInvitationOpen(inv)) throw new Conflict("invitation is expired or no longer valid");
     if (!(await lockOrganization(tx, inv.organizationId))) throw new NotFound();
     if (await findMember(tx, inv.organizationId, ctx.userId)) {
@@ -249,7 +250,7 @@ export const acceptInvitation = defineAction({
       summary: { role: inv.role },
       requestId: meta.requestId,
     });
-    await setActiveOrganization(tx, ctx.userId, inv.organizationId);
+    await setActiveOrganization(tx, ctx, inv.organizationId);
     return { organizationId: inv.organizationId, role: inv.role };
   },
 });

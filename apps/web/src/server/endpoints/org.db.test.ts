@@ -80,6 +80,28 @@ describe.skipIf(!dbAvailable)("organization endpoints", () => {
     });
   });
 
+  it("org.setActive and org.create move only the calling session, not the user's other sessions", async () => {
+    await w.reset();
+    const user = w.a.users.member;
+    await w.db.owner.db.execute(sql`
+      insert into session (id, token, user_id, expires_at, active_organization_id, updated_at)
+      values ('other-session', 'other-token', ${user.id}, now() + interval '1 day', ${w.a.id}, now())`);
+    const other = async () =>
+      (
+        await w.db.owner.db.execute<{ org: string }>(
+          sql`select active_organization_id as org from session where id = 'other-session'`,
+        )
+      ).rows[0]!.org;
+    const made = await create.run(await w.userCtxOf(user), { name: "Second" });
+    if (!made.ok) throw new Error(made.error.message);
+    expect((await w.userCtxOf(user)).activeOrganizationId).toBe(made.data.id);
+    expect(await other()).toBe(w.a.id);
+    await w.db.owner.db.execute(sql`update session set active_organization_id = null where id = 'other-session'`);
+    expect(await setActive.run(await w.userCtxOf(user), { organizationId: w.a.id })).toMatchObject({ ok: true });
+    expect((await w.userCtxOf(user)).activeOrganizationId).toBe(w.a.id);
+    expect(await other()).toBeNull();
+  });
+
   it("org.delete is owner only and cascades every tenant row, leaving other organizations alone", async () => {
     await w.reset();
     const bBefore = await w.counts(w.b.id);
