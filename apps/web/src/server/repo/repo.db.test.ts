@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { auditEvents, subscriptions } from "@/db/schema/tenant";
 import type { OrgTx, Tx } from "@/db/tx";
@@ -10,7 +10,7 @@ import { dbAvailable } from "@/test/db-harness";
 import { listAuditPage, listBoardAudit } from "./audit";
 import { countActiveBoards, listActiveBoards, organizationPlan } from "./boards";
 import { boardHead, readEventsAfter } from "./events";
-import { loadSummaryInput } from "./summary";
+import { loadSummaryInput, SUMMARY_MAX_TASKS } from "./summary";
 import {
   columnPositions,
   getColumn,
@@ -216,6 +216,37 @@ describe.skipIf(!dbAvailable)("tenant-scoped repository against Postgres", () =>
       expect(s.counts.completed).toBe(0);
       expect(s.events).toEqual([]);
       expect(s.truncated).toBe(false);
+    });
+
+    it("past the task limit, shows this week's tasks and open ones first and says it was cut", async () => {
+      try {
+        await w.db.owner.db.execute(sql`insert into tasks
+          (id, organization_id, board_id, column_id, number, title, position, created_by, created_at, completed_at)
+          select 'old-' || g, ${w.a.id}, ${w.a.board.id}, ${w.a.columns[0]!.id}, 100 + g, 'Old ' || g, 'b',
+            ${w.a.users.owner.id}, now() - interval '60 days',
+            case when g <= 50 then now() - interval '30 days' end
+          from generate_series(1, 210) g`);
+        await w.db.owner.db.execute(sql`insert into tasks
+          (id, organization_id, board_id, column_id, number, title, position, created_by)
+          select 'new-' || g, ${w.a.id}, ${w.a.board.id}, ${w.a.columns[0]!.id}, 1000 + g, 'New ' || g, 'c',
+            ${w.a.users.owner.id}
+          from generate_series(1, 3) g`);
+        await w.db.owner.db.execute(sql`insert into board_events
+          (id, organization_id, board_id, seq, type, payload, task_id)
+          select gen_random_uuid()::text, ${w.a.id}, ${w.a.board.id}, 1 + g, 'task.created', '{}'::jsonb, 'new-' || g
+          from generate_series(1, 3) g`);
+        const s = await asOrg(w.a.id, (tx) => loadSummaryInput(tx, w.a.id, w.a.board.id));
+        const shown = s.tasks.map((t) => t.number);
+        expect(shown).toHaveLength(SUMMARY_MAX_TASKS);
+        expect(shown).toEqual([...shown].sort((a, b) => a - b));
+        expect(shown).toEqual(expect.arrayContaining([1001, 1002, 1003]));
+        // 165 tasks are open; the other places go to the newest closed ones.
+        expect(s.tasks.filter((t) => !t.done)).toHaveLength(165);
+        expect(s.truncated).toBe(true);
+        expect(s.eventsTruncated).toBe(false);
+      } finally {
+        await w.reset();
+      }
     });
   });
 });

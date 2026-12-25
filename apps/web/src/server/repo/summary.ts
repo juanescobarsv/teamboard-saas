@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, max, sql } from "drizzle-orm";
 import { NotFound } from "@teamboard/shared/errors";
 import type { OrgTx } from "@/db/tx";
 import { boardColumns, boardEvents, boards, tasks } from "@/db/schema/tenant";
@@ -31,7 +31,11 @@ export type SummaryInput = {
   counts: SummaryCounts;
   /** Oldest first, at most `SUMMARY_MAX_EVENTS` (the newest ones when truncated). */
   events: SummaryEvent[];
+  /** Older events of the window were left out. */
+  eventsTruncated: boolean;
+  /** Something was left out: events of the window, or tasks of the board. */
   truncated: boolean;
+  /** By number, at most `SUMMARY_MAX_TASKS`: this week's tasks, then open ones, then the newest. */
   tasks: SummaryTask[];
 };
 
@@ -115,7 +119,7 @@ export async function loadSummaryInput(
     )
     .orderBy(desc(boardEvents.seq))
     .limit(SUMMARY_MAX_EVENTS + 1);
-  const truncated = rows.length > SUMMARY_MAX_EVENTS;
+  const eventsTruncated = rows.length > SUMMARY_MAX_EVENTS;
   const today = utcDay(now);
   const events: SummaryEvent[] = rows
     .slice(0, SUMMARY_MAX_EVENTS)
@@ -127,7 +131,19 @@ export async function loadSummaryInput(
       title: titleOf(r.type, r.payload),
     }));
 
-  const taskRows = await tx
+  const touched = tx
+    .select({ taskId: boardEvents.taskId, seq: max(boardEvents.seq).as("last_touched") })
+    .from(boardEvents)
+    .where(
+      and(
+        eq(boardEvents.organizationId, organizationId),
+        eq(boardEvents.boardId, boardId),
+        gte(boardEvents.createdAt, since),
+      ),
+    )
+    .groupBy(boardEvents.taskId)
+    .as("touched");
+  const candidates = await tx
     .select({
       number: tasks.number,
       title: tasks.title,
@@ -145,9 +161,17 @@ export async function loadSummaryInput(
         eq(boardColumns.id, tasks.columnId),
       ),
     )
+    .leftJoin(touched, eq(touched.taskId, tasks.id))
     .where(taskScope)
-    .orderBy(asc(tasks.number))
-    .limit(SUMMARY_MAX_TASKS);
+    .orderBy(
+      sql`${touched.seq} desc nulls last`,
+      sql`${tasks.completedAt} is null desc`,
+      desc(tasks.number),
+    )
+    .limit(SUMMARY_MAX_TASKS + 1);
+  const taskRows = candidates
+    .slice(0, SUMMARY_MAX_TASKS)
+    .sort((a, b) => a.number - b.number);
 
   return {
     boardName: board.name,
@@ -157,7 +181,8 @@ export async function loadSummaryInput(
       overdue: Number(c?.overdue ?? 0),
     },
     events,
-    truncated,
+    eventsTruncated,
+    truncated: eventsTruncated || candidates.length > SUMMARY_MAX_TASKS,
     tasks: taskRows.map((t) => ({
       number: t.number,
       title: t.title,
