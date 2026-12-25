@@ -126,19 +126,19 @@ describe.skipIf(!dbAvailable)("organization endpoints", () => {
   it("org.delete refuses while a subscription renews, and works once it is set to end", async () => {
     await w.reset();
     const ctx = await w.ctxOf(w.a.users.owner);
-    const set = (status: string, ends: boolean) =>
+    const set = (status: string, plan: "pro" | "free", ends: boolean) =>
       w.db.owner.db.execute(sql`update subscriptions
-        set subscription_id = 'sub_1', status = ${status}, cancel_at_period_end = ${ends}
+        set subscription_id = 'sub_1', status = ${status}, plan = ${plan}, cancel_at_period_end = ${ends}
         where organization_id = ${w.a.id}`);
     for (const status of ["active", "past_due"]) {
-      await set(status, false);
+      await set(status, "pro", false);
       expect(await remove.run(ctx, {})).toMatchObject({ ok: false, error: { code: "conflict" } });
     }
     expect((await w.counts(w.a.id)).subscriptions).toBe(1);
-    await set("active", true);
+    await set("active", "pro", true);
     expect(await remove.run(ctx, {})).toMatchObject({ ok: true });
     await w.reset();
-    await set("canceled", false);
+    await set("canceled", "free", false);
     expect(await remove.run(await w.ctxOf(w.a.users.owner), {})).toMatchObject({ ok: true });
   });
 });

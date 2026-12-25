@@ -3,7 +3,12 @@ import { InvalidInput, NotFound } from "@teamboard/shared/errors";
 import { getEnv } from "@/lib/env";
 import { withOrgTx } from "@/db/tx";
 import { getTransport } from "@/server/realtime";
-import { createEventStream, RESET_THRESHOLD, type TailRead } from "@/server/realtime/stream";
+import {
+  createEventStream,
+  needsReset,
+  RESET_THRESHOLD,
+  type TailRead,
+} from "@/server/realtime/stream";
 import { boardHead, readEventsAfter, type BoardEventRow } from "@/server/repo/events";
 import { defineRoute } from "@/server/kit/endpoint";
 
@@ -11,7 +16,7 @@ export type EventsPage = {
   events: BoardEventRow[];
   /** Seq of the last event returned, or the cursor when there were none. */
   lastSeq: number;
-  /** Set when the client is more than 500 events behind: reload a snapshot instead. */
+  /** Set when the client is more than 500 events behind, or ahead of the board: reload a snapshot instead. */
   reset?: true;
 };
 
@@ -76,7 +81,7 @@ export const boardEvents = defineRoute({
     }
 
     let page: EventsPage;
-    if (head - after > RESET_THRESHOLD) {
+    if (needsReset(after, head)) {
       page = { events: [], lastSeq: after, reset: true };
     } else {
       const events = await readEventsAfter(tx, ctx.organizationId, boardId, after, RESET_THRESHOLD);

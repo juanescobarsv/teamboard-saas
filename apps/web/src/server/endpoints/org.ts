@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { eq } from "drizzle-orm";
-import { NotFound } from "@teamboard/shared/errors";
+import { Conflict, NotFound } from "@teamboard/shared/errors";
 import { PlanSchema } from "@teamboard/shared/plan-limits";
 import { subscriptions } from "@/db/schema/tenant";
 import {
@@ -16,6 +16,7 @@ import { assertDemoOrgUnlocked, assertNotSharedDemoUser } from "@/server/kit/dem
 import { defineAction, defineQuery } from "@/server/kit/endpoint";
 import { enterOrg, systemOrgContext } from "@/server/kit/system-context";
 import { limitWrites } from "@/server/kit/write-limits";
+import { hasRenewingSubscription } from "@/server/repo/billing";
 
 const Empty = z.object({});
 
@@ -86,13 +87,17 @@ export const setActive = defineAction({
   },
 });
 
-/** Owner only. Tenant rows (and the audit trail with them) cascade from the organization. */
+/**
+ * Owner only. Tenant rows (and the audit trail with them) cascade from the organization. Refused
+ * while a subscription renews: without the customer mapping nothing here could cancel it later.
+ */
 export const remove = defineAction({
   id: "org.delete",
   access: { kind: "org", permission: ["organization", "delete"] },
   input: Empty,
   handler: async (ctx, tx) => {
     assertDemoOrgUnlocked(ctx.organizationId);
+    if (await hasRenewingSubscription(tx)) throw new Conflict("cancel the subscription first");
     await deleteOrganization(tx, ctx.organizationId);
     return { deleted: true as const };
   },

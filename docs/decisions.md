@@ -307,3 +307,15 @@ Amends ADR-051. Every edit or move of a task adds a board event and an audit row
 On the demo the caller is the address, now an HMAC with `BETTER_AUTH_SECRET` instead of a plain SHA-256, because the space of IPv4 addresses is small enough to match plain hashes. One IPv6 connection usually has a whole /64, so those addresses count as one caller.
 Counters older than an hour are deleted, once per server instance and then at about 1% of the limited calls, on a separate connection. No migration: the app role already may delete from `rate_limits`.
 Accepted: visitors behind one address share the edit limit too, and the limits still do not cap the total growth of the demo database.
+
+## ADR-055 A triage approval carries the task version and a signature of the suggestion (2026-12-25)
+
+`ai.triageApply` checked that the run existed, but took the values from the request and did not compare the task's version. An approval could undo a newer edit, and the audit log could name a run as the source of a value it had not suggested.
+Each suggestion now has the task version it was computed from and an HMAC (`BETTER_AUTH_SECRET`) over organization, board, run, task, version and values. A mismatch is `invalid_input`, a changed task is `stale`, and approvals count as edits for the write limit.
+Rejected: storing the suggestions, which needs a migration. Accepted: suggestions on screen when the secret changes, or when this version is deployed, must be generated again.
+
+## ADR-056 Assigning a task holds the membership row (2026-12-25)
+
+Amends ADR-053. An assignment that had checked the membership but not yet committed was invisible to a removal running at the same time, so the task stayed assigned to a former member.
+Writers that assign a task now take the member row `FOR KEY SHARE` before the board lock, and a removal deletes the member row before it unassigns. The delete waits for assignments in flight, and the unassignment then sees them. The order is the same everywhere, membership first and boards second.
+Tasks left assigned to a former member by the old code are not repaired here.

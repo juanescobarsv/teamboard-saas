@@ -1,6 +1,6 @@
 # TeamBoard architecture
 
-Stage B plan output, 2026-11-29. Source of truth for scope is `docs/prd.md`; decisions are in `docs/decisions.md` (ADR-012 to ADR-054); tasks are in `docs/plan.md`. The design shipped as v1.0.0; measured results are in `docs/build-log.md` and `docs/evals.md`, not in this file.
+Stage B plan output, 2026-11-29. Source of truth for scope is `docs/prd.md`; decisions are in `docs/decisions.md` (ADR-012 to ADR-056); tasks are in `docs/plan.md`. The design shipped as v1.0.0; measured results are in `docs/build-log.md` and `docs/evals.md`, not in this file.
 
 ## 1. Invariants
 
@@ -140,7 +140,7 @@ sequenceDiagram
 Protocol:
 
 - `GET /api/boards/:boardId/events?after=<seq>`. With `Accept: text/event-stream` it streams; otherwise it returns `{ events, lastSeq }` once. Catch-up, polling fallback and the live stream are the same read.
-- Frames: `id: <seq>` + `data: <BoardEvent JSON>`; `retry: 300`; `event: bye` before a planned close; `event: reset` when the client is more than 500 events behind (the client then reloads a snapshot).
+- Frames: `id: <seq>` + `data: <BoardEvent JSON>`; `retry: 300`; `event: bye` before a planned close; `event: reset` when the client is more than 500 events behind, or ahead of the board after a restore or a new seed (the client then reloads a snapshot).
 - Server loop per stream: read after cursor, write frames, then `await race(hint(boardId), sleep(REALTIME_POLL_MS))`; stop at `REALTIME_STREAM_MAX_MS` or on client abort. Each read is its own `withOrgTx`, so RLS guards every poll and no connection is held between polls.
 - Client (`lib/realtime-client.ts`): reconnect immediately after `bye`; backoff 250 ms to 5 s with jitter on error; after three failures switch to one JSON polling loop every 2 s and retry SSE every 30 s; the same backoff when a snapshot asked for by `reset` cannot be loaded; close while `document.hidden` and catch up on return; stop on 401 or 404 and report `access_lost`.
 - `SyncEngine` (shared, pure): `confirmed` state at `seq`, a queue of pending mutations, `view = pending rebased over confirmed`. A server event whose `mutationId` matches a pending entry removes it. A gap (`seq` not equal to last + 1) sets `needsCatchUp`. Applying a `seq` at or below the current one is a no-op.
@@ -178,7 +178,8 @@ sequenceDiagram
 - Job triggers: Next `after()` in the request that persisted the event; the next webhook; billing page load; the owner's "Retry" button, which also requeues the organization's failed events. Backoff 5 s, 30 s, 2 min, 10 min, 1 h; 5 attempts; locks older than 2 minutes are reclaimed.
 - "Exactly one transition per event ID": the processor locks the `webhook_events` row and exits if it is already `processed`. "Same final state for every order": state comes from the re-fetch, never from the payload or arrival order.
 - Handled types: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`.
-- Checkout always writes the `billing_customers` mapping before the checkout session is created, so an event can always be routed.
+- Checkout always writes the `billing_customers` mapping before the checkout session is created, so an event can always be routed. Checkouts of one organization run one at a time (subscription row lock), and with Stripe an open session is returned again instead of creating a second one.
+- `org.delete` answers `conflict` while a paid subscription renews: the mapping would go with the organization, and nothing here could cancel it afterwards.
 
 ### 3d. AI provider path
 
@@ -248,7 +249,7 @@ flowchart LR
 
 - Features: `backlog_triage` (suggest priority and assignee), `sprint_bottlenecks` (growing queues, stale or overdue tasks, overloaded assignees), `audit_digest` (weekly summary of `audit_events`). Each run gates on `ai:use` (digest: `audit:read` and `ai:use`), consumes one monthly action, consumes the daily guard when live, and writes one `ai_calls` row (tokens, cost estimate) and one `ai.*_generated` audit event.
 - The model has no organization argument. In-process runs close over the session `OrgContext`; the live path launches `claude -p` with `--tools ""`, `--strict-mcp-config`, `--allowedTools` limited to the feature's read tools and a signed launch token. More than 8 tool calls stops the run; a tool outside the feature's allowlist is refused and recorded.
-- Nothing is applied by a run. A suggestion names a task by its board number; the server resolves it against the open tasks of that board, drops unknown or duplicate ones, and drops any assignee that is not a member. `ai.triageApply` (`task:update`) applies one approved suggestion through the locked board path and writes `task.triage_applied`, with the run id and provider as source, in the same transaction. It is idempotent per (run, task).
+- Nothing is applied by a run. A suggestion names a task by its board number; the server resolves it against the open tasks of that board, drops unknown or duplicate ones, and drops any assignee that is not a member. `ai.triageApply` (`task:update`) applies one approved suggestion through the locked board path, only with the values the run returned (signed, ADR-055) and only if the task has not changed since the run, and writes `task.triage_applied`, with the run id and provider as source, in the same transaction. It is idempotent per (run, task).
 - Evidence is the recorder's list (name, arguments, result digest). Bottleneck findings cite call numbers and are dropped without a recorded successful call. Roles without `audit:read` receive digests only: arguments and previews are removed on the server. Digest citations are checked against `audit_events` of the organization; foreign or unknown ids are stripped and an item left without one is dropped.
 - Replay: `fixtures/llm/agent/*.json` hold the trace of a real `claude-cli` run per seeded board and organization (tool calls plus answer, keyed by `sha256(feature + prompt)`; prompts carry the board or organization name, no IDs). Replay re-runs the calls against the live database, so the evidence is real.
 
@@ -518,7 +519,7 @@ Wall-clock numbers (realtime p95, webhook acknowledge p95, replay p95, optimisti
 | AI guardrails                                                        | 027                |
 | MCP server: transport, read-only, org binding                        | 042, 043, 044      |
 | Test and seed database safety, frozen files                          | 028                |
-| Agent runner, triage approval, evidence, agent evals                 | 045 to 048         |
+| Agent runner, triage approval, evidence, agent evals                 | 045 to 048, 055    |
 | Public demo: locks, recorded summary, write limits                   | 049, 050, 051, 054 |
 | AI charging without an open transaction                              | 052                |
-| Member removal as board events                                       | 053                |
+| Member removal as board events                                       | 053, 056           |
