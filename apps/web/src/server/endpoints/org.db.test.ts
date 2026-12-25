@@ -4,6 +4,7 @@ import { ROLES } from "@teamboard/shared/roles";
 import { dbAvailable } from "@/test/db-harness";
 import { buildWorld, type World } from "./__suites__/harness";
 import { create, current, listMine, remove, setActive } from "./org";
+import { invite } from "./members";
 
 describe.skipIf(!dbAvailable)("organization endpoints", () => {
   let w: World;
@@ -141,4 +142,22 @@ describe.skipIf(!dbAvailable)("organization endpoints", () => {
     await set("canceled", "free", false);
     expect(await remove.run(await w.ctxOf(w.a.users.owner), {})).toMatchObject({ ok: true });
   });
+
+  it("org.delete and an owner invitation at the same time do not deadlock, 20 rounds", async () => {
+    for (let round = 0; round < 20; round++) {
+      await w.reset();
+      await w.db.owner.db.execute(sql`delete from rate_limits`);
+      await w.db.owner.db.execute(
+        sql`update subscriptions set plan = 'pro' where organization_id = ${w.a.id}`,
+      );
+      const ctx = await w.ctxOf(w.a.users.owner);
+      const [invited, deleted] = await Promise.all([
+        invite.run(ctx, { email: `race-${round}@example.test`, role: "owner" }),
+        remove.run(ctx, {}),
+      ]);
+      expect(deleted, `round ${round}`).toEqual({ ok: true, data: { deleted: true } });
+      // The invitation commits first, or finds no organization.
+      expect(invited.ok ? "ok" : invited.error.code, `round ${round}`).toMatch(/^(ok|not_found)$/);
+    }
+  }, 60_000);
 });

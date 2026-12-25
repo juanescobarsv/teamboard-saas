@@ -8,6 +8,7 @@ import {
   deleteOrganization,
   getOrganization,
   listMemberships,
+  lockOrganization,
   membershipRole,
   setActiveOrganization,
 } from "@/server/auth/organizations";
@@ -97,6 +98,8 @@ export const remove = defineAction({
   input: Empty,
   handler: async (ctx, tx) => {
     assertDemoOrgUnlocked(ctx.organizationId);
+    // Organization first, subscription second: the order `members.invite` takes them in.
+    await lockOrganization(tx, ctx.organizationId);
     if (await hasRenewingSubscription(tx)) throw new Conflict("cancel the subscription first");
     await deleteOrganization(tx, ctx.organizationId);
     return { deleted: true as const };
