@@ -262,7 +262,7 @@ A bottleneck finding cites call numbers and survives only with a recorded, succe
 
 ## ADR-049 The public demo is shared, so seeded organizations are locked (2026-12-24)
 
-The deployment is public with `DEMO_MODE=true`: anyone can become a seeded owner with one click. With `DEMO_MODE` on, `server/kit/demo-guard.ts` makes the server refuse, for the two seeded organizations, deletion, every membership and invitation change, and renaming or archiving a seeded board. Tasks, new boards, AI runs and fake billing stay writable because they are what the demo shows.
+The deployment is public with `DEMO_MODE=true`: anyone can become a seeded owner with one click. With `DEMO_MODE` on, `server/kit/demo-guard.ts` makes the server refuse, for the two seeded organizations, deletion, every membership and invitation change (accepting an invitation made before the lock included), and renaming or archiving a seeded board. Tasks, new boards, AI runs and fake billing stay writable because they are what the demo shows.
 Organizations that visitors create themselves are not affected, so those flows can still be tried after sign-up.
 Accepted risk: a visitor can leave junk tasks or text on a seeded board. There is no scheduled reset; `pnpm db:seed` restores the data. Rejected: a read-only demo (it would hide the realtime board and the audit log) and a reset endpoint (it would need the owner database role at runtime). Replaces the last paragraph of ADR-019 and PRD assumption A6.
 

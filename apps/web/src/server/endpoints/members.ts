@@ -229,6 +229,7 @@ export const acceptInvitation = defineAction({
   handler: async (ctx, tx, input, meta) => {
     const inv = await findInvitation(tx, input.invitationId, { lock: true });
     if (!inv || normalizeEmail(inv.email) !== normalizeEmail(ctx.email)) throw new NotFound();
+    assertDemoOrgUnlocked(inv.organizationId);
     if (!isInvitationOpen(inv)) throw new Conflict("invitation is expired or no longer valid");
     if (!(await lockOrganization(tx, inv.organizationId))) throw new NotFound();
     if (await findMember(tx, inv.organizationId, ctx.userId)) {
