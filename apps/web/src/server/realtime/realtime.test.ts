@@ -163,6 +163,15 @@ describe("event stream", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("sends reset when the cursor is ahead of the board", async () => {
+    const out = drain(
+      createEventStream({ ...base(async () => ({ events: [], head: 5 })), after: 40 }),
+    );
+    await vi.advanceTimersByTimeAsync(25_000);
+    await out.done;
+    expect(out.text()).toContain('event: reset\ndata: {"head":5}');
+  });
+
   it("exactly 500 behind is not a reset", async () => {
     const out = drain(createEventStream(base(async () => ({ events: [], head: RESET_THRESHOLD }))));
     await vi.advanceTimersByTimeAsync(0);

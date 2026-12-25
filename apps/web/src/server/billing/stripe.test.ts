@@ -19,7 +19,7 @@ function mocks() {
   const m = {
     customers: { create: vi.fn() },
     subscriptions: { list: vi.fn(), retrieve: vi.fn(), update: vi.fn() },
-    checkout: { sessions: { create: vi.fn(), retrieve: vi.fn() } },
+    checkout: { sessions: { create: vi.fn(), retrieve: vi.fn(), list: vi.fn() } },
   };
   const provider = new StripeBillingProvider({
     client: m as unknown as Stripe,
@@ -54,6 +54,7 @@ describe("StripeBillingProvider", () => {
   it("createCheckoutSession sells the Pro price, tags the organization and is idempotent per minute", async () => {
     const { m, provider } = mocks();
     m.subscriptions.list.mockResolvedValue({ data: [subscription({ status: "canceled" })] });
+    m.checkout.sessions.list.mockResolvedValue({ data: [] });
     m.checkout.sessions.create.mockResolvedValue({
       id: "cs_1",
       customer: "cus_1",
@@ -84,6 +85,23 @@ describe("StripeBillingProvider", () => {
       subscription_data: { metadata: { organizationId: "org_1" } },
     });
     expect(opts.idempotencyKey).toMatch(/^checkout:org_1:[0-9a-f]{16}:2$/);
+  });
+
+  it("createCheckoutSession returns the customer's open session instead of a second payable one", async () => {
+    const { m, provider } = mocks();
+    m.subscriptions.list.mockResolvedValue({ data: [] });
+    m.checkout.sessions.list.mockResolvedValue({
+      data: [{ id: "cs_open", customer: "cus_1", status: "open", url: "https://x/cs_open" }],
+    });
+    m.checkout.sessions.create.mockResolvedValue({ id: "cs_new", customer: "cus_1" });
+    const session = await provider.createCheckoutSession({
+      customerId: "cus_1",
+      organizationId: "o",
+      successUrl: "u",
+      cancelUrl: "u",
+    });
+    expect(session).toMatchObject({ id: "cs_open", status: "open", url: "https://x/cs_open" });
+    expect(m.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
   it("createCheckoutSession refuses a customer that already has a live subscription", async () => {

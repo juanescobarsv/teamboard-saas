@@ -10,7 +10,8 @@ import { setBillingProvider } from "@/server/billing";
 import { createFakeProvider, type FakeBillingProvider } from "@/server/billing/fake";
 import { FakeStore } from "@/server/billing/fake/store";
 import { settleBackground } from "@/server/billing/jobs";
-import { drainBillingJobs } from "@/server/billing/processor";
+import type { OrgTx } from "@/db/tx";
+import { drainBillingJobs, requeueFailedEvents } from "@/server/billing/processor";
 import { StripeBillingProvider } from "@/server/billing/stripe";
 import { handleWebhookRequest } from "@/server/billing/webhook";
 import { buildWorld, type World } from "./__suites__/harness";
@@ -270,6 +271,37 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
     const left = await w.db.owner.db.execute(sql`select id from jobs where status = 'failed'`);
     expect(left.rows).toEqual([{ id: "job-b" }]);
     await w.db.owner.db.execute(sql`delete from jobs where id = 'job-b'`);
+  });
+
+  it("queueing failed events again is scoped by the query itself, not only by RLS", async () => {
+    const db = w.db.owner.db;
+    const foreign = w.a.webhookEvent.id;
+    await db.execute(
+      sql`update webhook_events set status = 'failed', attempts = 5 where id = ${foreign}`,
+    );
+    await db.execute(sql`insert into jobs (id, kind, organization_id, ref_id, status, attempts)
+      values ('job-a', 'billing.webhook', ${w.a.id}, ${foreign}, 'failed', 5)`);
+    // The owner role bypasses RLS.
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.org_id', ${w.b.id}, true)`);
+      await requeueFailedEvents(tx as unknown as OrgTx);
+    });
+    const after = await db.execute(
+      sql`select status, attempts from webhook_events where id = ${foreign}`,
+    );
+    expect(after.rows).toEqual([{ status: "failed", attempts: 5 }]);
+  });
+
+  it("two first checkouts at once share one customer, and both sessions open", async () => {
+    await w.db.owner.db.execute(
+      sql`delete from billing_customers where organization_id = ${w.a.id}`,
+    );
+    const ctx = await owner();
+    const started = await Promise.all([0, 1].map(() => startCheckout.run(ctx, {})));
+    for (const s of started) {
+      if (!s.ok) throw new Error(JSON.stringify(s));
+      expect(await loadCheckoutSession(ctx, s.data.sessionId)).toMatchObject({ status: "open" });
+    }
   });
 
   it("retryJobs locks the event before its job, like a delivery and the processor", async () => {

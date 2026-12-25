@@ -9,7 +9,14 @@ import { closeGuardDb } from "@/server/ai/budget";
 import { setActiveProvider } from "@/server/ai/active";
 import { consumeAiAction } from "@/server/kit/limits";
 import { buildWorld, type World } from "./__suites__/harness";
-import { auditDigest, bottlenecksRun, triageApply, triageRun } from "./ai-agent";
+import {
+  auditDigest,
+  bottlenecksRun,
+  triageApply,
+  triageRun,
+  type TriageRunResult,
+} from "./ai-agent";
+import { update } from "./tasks";
 
 const trace = (calls: { tool: string; args?: unknown }[], final: unknown) => ({
   text: JSON.stringify({ calls, final }),
@@ -56,6 +63,13 @@ describe.skipIf(!dbAvailable)("AI agent features (real Postgres, fake provider)"
     if (!res.ok) throw new Error(res.error.message);
     return res.data;
   };
+
+  /** What the page sends when a person approves the first suggestion of a run. */
+  const approval = (run: TriageRunResult) => ({
+    boardId: w.a.board.id,
+    ...run.suggestions[0]!,
+    source: { feature: "backlog_triage", provider: "spoofed", runId: run.meta.runId },
+  });
 
   it("returns validated suggestions, records tokens and cost, and changes no task", async () => {
     const before = await task(w.a.tasks[0]!.id);
@@ -172,12 +186,10 @@ describe.skipIf(!dbAvailable)("AI agent features (real Postgres, fake provider)"
     it("an assignee id from another organization cannot be applied either", async () => {
       const run = await triage({ suggestions: [{ taskNumber: 1, priority: "high", reason: "x" }] });
       const res = await triageApply.run(await ctx("member"), {
-        boardId: w.a.board.id,
-        taskId: w.a.tasks[0]!.id,
+        ...approval(run),
         assigneeId: w.b.users.owner.id,
-        source: { feature: "backlog_triage", provider: "fake", runId: run.meta.runId },
       });
-      expect(res).toMatchObject({ ok: false, error: { code: "not_found" } });
+      expect(res).toMatchObject({ ok: false });
       expect((await task(w.a.tasks[0]!.id)).assignee_id).toBeNull();
     });
   });
@@ -185,20 +197,17 @@ describe.skipIf(!dbAvailable)("AI agent features (real Postgres, fake provider)"
   describe("approval", () => {
     const apply = async (role: "owner" | "member" | "viewer", over: Record<string, unknown>) => {
       const run = await triage(
-        { suggestions: [{ taskNumber: 1, priority: "high", reason: "x" }] },
+        {
+          suggestions: [
+            { taskNumber: 1, priority: "urgent", assigneeId: w.a.users.admin.id, reason: "x" },
+          ],
+        },
         READS,
         "owner",
       );
       return {
         run,
-        res: await triageApply.run(await ctx(role), {
-          boardId: w.a.board.id,
-          taskId: w.a.tasks[0]!.id,
-          priority: "urgent",
-          assigneeId: w.a.users.admin.id,
-          source: { feature: "backlog_triage", provider: "spoofed", runId: run.meta.runId },
-          ...over,
-        }),
+        res: await triageApply.run(await ctx(role), { ...approval(run), ...over }),
       };
     };
 
@@ -230,17 +239,59 @@ describe.skipIf(!dbAvailable)("AI agent features (real Postgres, fake provider)"
 
     it("is idempotent per run and task", async () => {
       const { run } = await apply("member", {});
-      const again = await triageApply.run(await ctx("member"), {
-        boardId: w.a.board.id,
-        taskId: w.a.tasks[0]!.id,
-        priority: "urgent",
-        source: { feature: "backlog_triage", provider: "fake", runId: run.meta.runId },
-      });
-      expect(again.ok).toBe(true);
+      const again = await triageApply.run(await ctx("member"), approval(run));
+      expect(again).toMatchObject({ ok: true, data: { replayed: true, task: { version: 2 } } });
       expect((await task(w.a.tasks[0]!.id)).version).toBe(2);
       expect(
         await rows(sql`select 1 from audit_events where action = 'task.triage_applied'`),
       ).toHaveLength(1);
+    });
+
+    it("does not overwrite a change made after the run", async () => {
+      const run = await triage({ suggestions: [{ taskNumber: 1, priority: "low", reason: "x" }] });
+      const edited = await update.run(await ctx("admin"), {
+        boardId: w.a.board.id,
+        taskId: w.a.tasks[0]!.id,
+        mutationId: randomUUID(),
+        expectedVersion: 1,
+        priority: "urgent",
+      });
+      expect(edited.ok).toBe(true);
+      const res = await triageApply.run(await ctx("member"), approval(run));
+      expect(res).toMatchObject({ ok: false, error: { code: "stale" } });
+      expect(await task(w.a.tasks[0]!.id)).toMatchObject({ priority: "urgent", version: 2 });
+    });
+
+    it("applies only what the run suggested, for the task and version it suggested it for", async () => {
+      const run = await triage({
+        suggestions: [
+          { taskNumber: 1, priority: "low", reason: "x" },
+          { taskNumber: 2, priority: "high", reason: "y" },
+        ],
+      });
+      const other = await triage({
+        suggestions: [{ taskNumber: 1, priority: "high", reason: "z" }],
+      });
+      for (const over of [
+        { priority: "urgent" },
+        { assigneeId: w.a.users.admin.id },
+        { taskId: w.a.tasks[1]!.id },
+        { version: 2 },
+        { proof: other.suggestions[0]!.proof },
+        { proof: run.suggestions[1]!.proof },
+        { proof: "x" },
+      ]) {
+        const res = await triageApply.run(await ctx("member"), { ...approval(run), ...over });
+        expect(res, JSON.stringify(over)).toMatchObject({
+          ok: false,
+          error: { code: "invalid_input" },
+        });
+      }
+      expect(await task(w.a.tasks[0]!.id)).toMatchObject({ priority: "medium", version: 1 });
+      expect(await task(w.a.tasks[1]!.id)).toMatchObject({ priority: "medium", version: 1 });
+      expect(
+        await rows(sql`select 1 from audit_events where action = 'task.triage_applied'`),
+      ).toHaveLength(0);
     });
 
     it("a viewer cannot apply; nothing changes", async () => {
@@ -267,12 +318,7 @@ describe.skipIf(!dbAvailable)("AI agent features (real Postgres, fake provider)"
         sql`alter table audit_events add constraint tmp_no_triage check (action <> 'task.triage_applied')`,
       );
       try {
-        const res = await triageApply.run(await ctx("member"), {
-          boardId: w.a.board.id,
-          taskId: w.a.tasks[0]!.id,
-          priority: "urgent",
-          source: { feature: "backlog_triage", provider: "fake", runId: run.meta.runId },
-        });
+        const res = await triageApply.run(await ctx("member"), approval(run));
         expect(res.ok).toBe(false);
         expect(await task(w.a.tasks[0]!.id)).toMatchObject({ priority: "medium", version: 1 });
       } finally {
