@@ -20,7 +20,10 @@ const user = {} as never;
 
 describe("OrgHeader", () => {
   it("shows the organization and plan from org.current", async () => {
-    run.mockResolvedValue({ ok: true, data: { id: "o", name: "Acme Robotics", role: "owner", plan: "pro" } });
+    run.mockResolvedValue({
+      ok: true,
+      data: { id: "o", name: "Acme Robotics", role: "owner", plan: "pro" },
+    });
     const out = renderToStaticMarkup(await OrgHeader({ ctx }));
     expect(run).toHaveBeenCalledWith(ctx, {});
     expect(out).toContain("Acme Robotics");
@@ -32,7 +35,10 @@ describe("OrgHeader", () => {
     expect(renderToStaticMarkup(await OrgHeader({ ctx }))).toContain("Organization");
   });
   it("lists org.listMine in the switcher for a user in two organizations, plus sign out", async () => {
-    run.mockResolvedValue({ ok: true, data: { id: "a", name: "Acme", role: "admin", plan: "pro" } });
+    run.mockResolvedValue({
+      ok: true,
+      data: { id: "a", name: "Acme", role: "admin", plan: "pro" },
+    });
     listRun.mockResolvedValue({
       ok: true,
       data: [
@@ -47,8 +53,14 @@ describe("OrgHeader", () => {
     expect(out).toContain("sign-out");
   });
   it("omits the switcher with a single organization", async () => {
-    run.mockResolvedValue({ ok: true, data: { id: "a", name: "Acme", role: "admin", plan: "pro" } });
-    listRun.mockResolvedValue({ ok: true, data: [{ id: "a", name: "Acme", slug: "acme", role: "admin" }] });
+    run.mockResolvedValue({
+      ok: true,
+      data: { id: "a", name: "Acme", role: "admin", plan: "pro" },
+    });
+    listRun.mockResolvedValue({
+      ok: true,
+      data: [{ id: "a", name: "Acme", slug: "acme", role: "admin" }],
+    });
     const out = await withToasts({ ctx, user });
     expect(out).not.toContain("org-switcher");
     expect(out).toContain("sign-out");

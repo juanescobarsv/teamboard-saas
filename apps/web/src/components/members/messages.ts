@@ -16,7 +16,8 @@ const MESSAGES: Record<string, string> = {
   limit_reached: "Your plan's seat limit is reached.",
 };
 
-export const messageFor = (code: string, fallback = "Something went wrong. Try again.") => MESSAGES[code] ?? fallback;
+export const messageFor = (code: string, fallback = "Something went wrong. Try again.") =>
+  MESSAGES[code] ?? fallback;
 
 /** Absolute-looking link path for an invitation; the invited address rides along only as a sign-up prefill hint. */
 export function inviteLinkPath(invitationId: string, email?: string): string {

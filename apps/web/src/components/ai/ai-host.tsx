@@ -11,7 +11,9 @@ import { Button } from "@/components/ui";
 import { registerCommand } from "@/lib/commands";
 
 // Loaded only when first opened, so the dialog never weighs on the board's first load.
-const NlDraftDialog = dynamic(() => import("./nl-dialog").then((m) => m.NlDraftDialog), { ssr: false });
+const NlDraftDialog = dynamic(() => import("./nl-dialog").then((m) => m.NlDraftDialog), {
+  ssr: false,
+});
 
 export type AiConfig = { provider: string; sentences: readonly string[] };
 

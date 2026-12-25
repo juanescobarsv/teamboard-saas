@@ -30,5 +30,6 @@ export function assertDemoBoardUnlocked(organizationId: string, boardId: string)
 
 /** Every visitor signs in as the same seeded users, so those users may not join or create organizations. */
 export function assertNotSharedDemoUser(userId: string): void {
-  if (getEnv().DEMO_MODE && SEED_USER_IDS.has(userId)) throw new Forbidden(DEMO_USER_LOCKED_MESSAGE);
+  if (getEnv().DEMO_MODE && SEED_USER_IDS.has(userId))
+    throw new Forbidden(DEMO_USER_LOCKED_MESSAGE);
 }

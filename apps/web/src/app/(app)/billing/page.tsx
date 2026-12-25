@@ -17,7 +17,9 @@ export default async function BillingPage() {
   if (!o.ok || !events.ok) {
     const code = !o.ok ? o.error.code : !events.ok ? events.error.code : "";
     if (code === "forbidden" || code === "not_found") notFound();
-    return <ErrorState title="Billing could not be loaded" description="Reload the page to try again." />;
+    return (
+      <ErrorState title="Billing could not be loaded" description="Reload the page to try again." />
+    );
   }
   return <BillingView overview={o.data} events={events.data} />;
 }

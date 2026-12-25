@@ -56,7 +56,11 @@ export interface BoardStore {
   dispatch(mutation: Mutation): Promise<void>;
 }
 
-export function createBoardStore(opts: { boardId: string; initial: BoardState; actions: TaskActions }): BoardStore {
+export function createBoardStore(opts: {
+  boardId: string;
+  initial: BoardState;
+  actions: TaskActions;
+}): BoardStore {
   const engine = new SyncEngine(opts.initial);
   const { boardId, actions } = opts;
   /** Last in-flight write per task. */
@@ -79,7 +83,12 @@ export function createBoardStore(opts: { boardId: string; initial: BoardState; a
       case "update": {
         const task = engine.getConfirmed().tasks[op.taskId];
         if (!task) return "conflict";
-        return actions.update({ ...base, taskId: op.taskId, expectedVersion: task.version, ...op.patch });
+        return actions.update({
+          ...base,
+          taskId: op.taskId,
+          expectedVersion: task.version,
+          ...op.patch,
+        });
       }
       case "move": {
         const task = engine.getConfirmed().tasks[op.taskId];
@@ -115,7 +124,8 @@ export function createBoardStore(opts: { boardId: string; initial: BoardState; a
       engine.dispatch(mutation);
       // Writes to one task go out one at a time: `expectedVersion` is read from confirmed state, so a second
       // write sent before the first is confirmed would be stale against the first one.
-      const taskId = mutation.op.kind === "update" || mutation.op.kind === "move" ? mutation.op.taskId : null;
+      const taskId =
+        mutation.op.kind === "update" || mutation.op.kind === "move" ? mutation.op.taskId : null;
       const previous = taskId ? tails.get(taskId) : undefined;
       const run = (async () => {
         if (previous) await previous;

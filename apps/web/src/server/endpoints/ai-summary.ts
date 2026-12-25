@@ -25,7 +25,10 @@ const boardId = z.string().min(1).max(100);
 const params = z.object({ boardId: boardId.optional() });
 const body = z.object({ boardId });
 
-const NDJSON = { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" };
+const NDJSON = {
+  "content-type": "application/x-ndjson; charset=utf-8",
+  "cache-control": "no-store",
+};
 
 async function readBoardId(
   fromParams: string | undefined,
@@ -81,7 +84,12 @@ export const weeklySummary = defineRoute({
     const req = { ...buildSummaryRequest(input, meta.request?.signal), ...recorded };
     const iterator = provider.stream(req)[Symbol.asyncIterator]();
     // A replay miss or provider error throws on the first chunk and gives the charge back.
-    const first = await runCharged(ctx, provider, async () => undefined, () => iterator.next());
+    const first = await runCharged(
+      ctx,
+      provider,
+      async () => undefined,
+      () => iterator.next(),
+    );
 
     const stats: StreamStats = { items: 0, ok: false };
     const frames = summaryFrames({

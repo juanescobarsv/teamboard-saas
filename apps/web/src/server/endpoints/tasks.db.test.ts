@@ -259,9 +259,18 @@ describe.skipIf(!dbAvailable)("task endpoints", () => {
     const columnId = w.a.columns[0]!.id;
     const made = await create.run(ctx, { boardId, columnId, mutationId: w.id(), title: "mover" });
     if (!made.ok) throw new Error(made.error.message);
-    await w.db.owner.db.execute(sql`update tasks set position = 'a0' where id in (${w.a.tasks[0]!.id}, ${w.a.tasks[1]!.id})`);
+    await w.db.owner.db.execute(
+      sql`update tasks set position = 'a0' where id in (${w.a.tasks[0]!.id}, ${w.a.tasks[1]!.id})`,
+    );
     const moveTo = (expectedVersion: number, where: object) =>
-      move.run(ctx, { boardId, taskId: made.data.task.id, mutationId: w.id(), expectedVersion, toColumnId: columnId, ...where });
+      move.run(ctx, {
+        boardId,
+        taskId: made.data.task.id,
+        mutationId: w.id(),
+        expectedVersion,
+        toColumnId: columnId,
+        ...where,
+      });
     for (const [i, t] of w.a.tasks.entries()) {
       expect(await moveTo(1 + 2 * i, { afterId: t.id })).toMatchObject({ ok: true });
       expect(await moveTo(2 + 2 * i, { beforeId: t.id })).toMatchObject({ ok: true });
@@ -362,4 +371,3 @@ describe.skipIf(!dbAvailable)("task endpoints", () => {
     expect(foreign).toMatchObject({ ok: false, error: { code: "not_found" } });
   });
 });
-

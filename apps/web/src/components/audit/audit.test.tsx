@@ -32,14 +32,20 @@ describe("AuditTable", () => {
 
   it("links to the next page only when there is one", () => {
     const { rerender } = render(<AuditTable events={[item()]} names={{}} nextCursor="a b" />);
-    expect(screen.getByRole("link", { name: "Older events" }).getAttribute("href")).toBe("/audit?cursor=a%20b");
+    expect(screen.getByRole("link", { name: "Older events" }).getAttribute("href")).toBe(
+      "/audit?cursor=a%20b",
+    );
     rerender(<AuditTable events={[item()]} names={{}} nextCursor={null} />);
     expect(screen.queryByRole("link", { name: "Older events" })).toBeNull();
   });
 
   it("labels system actors and handles an empty log", () => {
     const { rerender } = render(
-      <AuditTable events={[item({ actorType: "system", actorId: null })]} names={{}} nextCursor={null} />,
+      <AuditTable
+        events={[item({ actorType: "system", actorId: null })]}
+        names={{}}
+        nextCursor={null}
+      />,
     );
     expect(screen.getByText("System")).toBeTruthy();
     rerender(<AuditTable events={[]} names={{}} nextCursor={null} />);

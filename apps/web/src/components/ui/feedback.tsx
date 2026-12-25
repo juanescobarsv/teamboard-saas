@@ -5,10 +5,24 @@ import { Icon } from "./icons";
 
 /** Loading placeholder; size it to match the final layout. */
 export function Skeleton({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div aria-hidden="true" className={cn("animate-pulse rounded-control bg-raised", className ?? "h-4 w-full")} {...rest} />;
+  return (
+    <div
+      aria-hidden="true"
+      className={cn("animate-pulse rounded-control bg-raised", className ?? "h-4 w-full")}
+      {...rest}
+    />
+  );
 }
 
-export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+export function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
       <Icon name="inbox" size={20} className="text-text-3" />
@@ -19,7 +33,15 @@ export function EmptyState({ title, description, action }: { title: string; desc
   );
 }
 
-export function ErrorState({ title, description, onRetry }: { title: string; description?: string; onRetry?: () => void }) {
+export function ErrorState({
+  title,
+  description,
+  onRetry,
+}: {
+  title: string;
+  description?: string;
+  onRetry?: () => void;
+}) {
   return (
     <div role="alert" className="flex flex-col items-center gap-2 px-4 py-10 text-center">
       <Icon name="alert" size={20} className="text-critical" />

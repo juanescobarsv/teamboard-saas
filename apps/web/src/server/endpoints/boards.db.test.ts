@@ -43,9 +43,7 @@ describe.skipIf(!dbAvailable)("boards endpoints", () => {
     }
     const results = fulfilled(await raceN(20, (i) => create.run(ctx, { name: `Racer ${i}` })));
     expect(results.filter((r) => r.ok)).toHaveLength(1);
-    expect(
-      results.filter((r) => !r.ok && r.error.code === "limit_reached"),
-    ).toHaveLength(19);
+    expect(results.filter((r) => !r.ok && r.error.code === "limit_reached")).toHaveLength(19);
     const n = await w.db.owner.db.execute<{ n: number }>(
       sql`select count(*)::int as n from boards where organization_id = ${w.a.id} and archived_at is null`,
     );

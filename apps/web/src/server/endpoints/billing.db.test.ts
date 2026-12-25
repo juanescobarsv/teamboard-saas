@@ -56,12 +56,21 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
     await w.db.owner.db.execute(sql`delete from fake_billing_objects`);
     const store = new FakeStore(getDb());
     for (const o of [w.a, w.b]) {
-      await store.put("customer", o.customer.id, { id: o.customer.id, organizationId: o.id, name: o.name });
+      await store.put("customer", o.customer.id, {
+        id: o.customer.id,
+        organizationId: o.id,
+        name: o.name,
+      });
     }
     fake = createFakeProvider({
       db: getDb(),
       secret,
-      sink: (raw, sig) => handleWebhookRequest(raw, sig, { provider: fake, schedule: () => undefined, log: () => undefined }),
+      sink: (raw, sig) =>
+        handleWebhookRequest(raw, sig, {
+          provider: fake,
+          schedule: () => undefined,
+          log: () => undefined,
+        }),
     });
     setBillingProvider(fake);
   });
@@ -88,7 +97,9 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
     );
 
   async function upgrade() {
-    const start = await ok<{ url: string; sessionId: string }>(startCheckout.run(await owner(), {}));
+    const start = await ok<{ url: string; sessionId: string }>(
+      startCheckout.run(await owner(), {}),
+    );
     await ok(completeFakeCheckout.run(await owner(), { sessionId: start.sessionId }));
     await drainBillingJobs(fake);
     return start;
@@ -101,12 +112,17 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
       for (const role of ROLES) {
         const res = await ep.run(await w.ctxOf(w.a.users[role]), { sessionId: "x", eventId: "x" });
         const allowed = can(role, resource as Resource, action as Action);
-        if (!allowed) expect(res, `${name} as ${role}`).toMatchObject({ ok: false, error: { code: "forbidden" } });
+        if (!allowed)
+          expect(res, `${name} as ${role}`).toMatchObject({
+            ok: false,
+            error: { code: "forbidden" },
+          });
         else expect(res.ok || res.error.code, `${name} as ${role}`).not.toBe("forbidden");
       }
     }
     expect(can("owner", "billing", "manage")).toBe(true);
-    for (const role of ROLES.filter((r) => r !== "owner")) expect(can(role, "billing", "manage")).toBe(false);
+    for (const role of ROLES.filter((r) => r !== "owner"))
+      expect(can(role, "billing", "manage")).toBe(false);
   });
 
   it("startCheckout maps the customer first, returns the fake checkout path and audits", async () => {
@@ -122,7 +138,9 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
   });
 
   it("creates and maps a customer when the organization has none", async () => {
-    await w.db.owner.db.execute(sql`delete from billing_customers where organization_id = ${w.a.id}`);
+    await w.db.owner.db.execute(
+      sql`delete from billing_customers where organization_id = ${w.a.id}`,
+    );
     const res = await ok<{ sessionId: string }>(startCheckout.run(await owner(), {}));
     const mapping = await w.db.owner.db.execute<{ customer_id: string }>(
       sql`select customer_id from billing_customers where organization_id = ${w.a.id}`,
@@ -136,12 +154,18 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
     const start = await ok<{ sessionId: string }>(startCheckout.run(await owner(), {}));
     const own = await loadCheckoutSession(await owner(), start.sessionId);
     expect(own).toMatchObject({ id: start.sessionId, status: "open", provider: "fake" });
-    await expect(loadCheckoutSession(await w.ctxOf(w.b.users.owner), start.sessionId)).rejects.toMatchObject({
+    await expect(
+      loadCheckoutSession(await w.ctxOf(w.b.users.owner), start.sessionId),
+    ).rejects.toMatchObject({
       code: "not_found",
     });
-    await expect(loadCheckoutSession(await owner(), "cs_fake_missing")).rejects.toMatchObject({ code: "not_found" });
+    await expect(loadCheckoutSession(await owner(), "cs_fake_missing")).rejects.toMatchObject({
+      code: "not_found",
+    });
     expect(
-      await completeFakeCheckout.run(await w.ctxOf(w.b.users.owner), { sessionId: start.sessionId }),
+      await completeFakeCheckout.run(await w.ctxOf(w.b.users.owner), {
+        sessionId: start.sessionId,
+      }),
     ).toMatchObject({ ok: false, error: { code: "not_found" } });
     expect((await fake.retrieveCheckoutSession(start.sessionId))?.status).toBe("open");
   });
@@ -150,7 +174,9 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
     expect((await sub()).plan).toBe("free");
     const start = await upgrade();
     expect(await sub()).toMatchObject({ plan: "pro", status: "active" });
-    const o = await ok<{ plan: string; hasSubscription: boolean; provider: string }>(overview.run(await owner(), {}));
+    const o = await ok<{ plan: string; hasSubscription: boolean; provider: string }>(
+      overview.run(await owner(), {}),
+    );
     expect(o).toMatchObject({ plan: "pro", hasSubscription: true, provider: "fake" });
     expect(
       await completeFakeCheckout.run(await owner(), { sessionId: start.sessionId }),
@@ -171,7 +197,10 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
   });
 
   it("cancel without a subscription conflicts", async () => {
-    expect(await cancel.run(await owner(), {})).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await cancel.run(await owner(), {})).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
   });
 
   it("lists events with status and deliveries; a redelivery adds one delivery and changes no state", async () => {
@@ -187,14 +216,23 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
     expect(JSON.stringify(before)).not.toContain("payload");
 
     const subRows = async () =>
-      (await w.db.owner.db.execute(sql`select * from subscriptions where organization_id = ${w.a.id}`)).rows;
+      (
+        await w.db.owner.db.execute(
+          sql`select * from subscriptions where organization_id = ${w.a.id}`,
+        )
+      ).rows;
     const stateBefore = await subRows();
     const auditBefore = await audit("billing.synced");
     const target = mine[0]!;
     await ok(redeliver.run(await owner(), { eventId: target.id }));
     await drainBillingJobs(fake);
-    const after = await ok<{ id: string; deliveryCount: number; status: string }[]>(listEvents.run(await owner(), {}));
-    expect(after.find((e) => e.id === target.id)).toMatchObject({ deliveryCount: 2, status: "processed" });
+    const after = await ok<{ id: string; deliveryCount: number; status: string }[]>(
+      listEvents.run(await owner(), {}),
+    );
+    expect(after.find((e) => e.id === target.id)).toMatchObject({
+      deliveryCount: 2,
+      status: "processed",
+    });
     expect(after).toHaveLength(before.length);
     expect(await subRows()).toEqual(stateBefore);
     expect(await audit("billing.synced")).toBe(auditBefore);
@@ -223,7 +261,8 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
     await w.db.owner.db.execute(
       sql`update webhook_events set status = 'failed', attempts = 5 where organization_id = ${w.a.id}`,
     );
-    await w.db.owner.db.execute(sql`insert into jobs (id, kind, organization_id, ref_id, status, attempts)
+    await w.db.owner.db
+      .execute(sql`insert into jobs (id, kind, organization_id, ref_id, status, attempts)
       values ('job-b', 'billing.webhook', ${w.b.id}, ${w.b.webhookEvent.id}, 'failed', 5)`);
     await ok(retryJobs.run(await owner(), {}));
     await settleBackground();
@@ -271,11 +310,13 @@ describe.skipIf(!dbAvailable)("billing endpoints", () => {
       webhookSecret: secret,
     });
     setBillingProvider(stripe);
-    expect(
-      await completeFakeCheckout.run(await owner(), { sessionId: "cs_x" }),
-    ).toMatchObject({ ok: false, error: { code: "unavailable" } });
-    expect(
-      await redeliver.run(await owner(), { eventId: w.a.webhookEvent.id }),
-    ).toMatchObject({ ok: false, error: { code: "unavailable" } });
+    expect(await completeFakeCheckout.run(await owner(), { sessionId: "cs_x" })).toMatchObject({
+      ok: false,
+      error: { code: "unavailable" },
+    });
+    expect(await redeliver.run(await owner(), { eventId: w.a.webhookEvent.id })).toMatchObject({
+      ok: false,
+      error: { code: "unavailable" },
+    });
   });
 });

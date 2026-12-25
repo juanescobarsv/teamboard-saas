@@ -47,7 +47,13 @@ describe.skipIf(!dbAvailable)("ai.draftTask (real Postgres)", () => {
 
   it("returns a resolved draft and writes no task and no board event, only ai_calls and audit", async () => {
     const fake = createFakeProvider([
-      json({ title: "Review copy", columnAlias: "c2", assigneeAlias: "m1", priority: "high", dueOffsetDays: 1 }),
+      json({
+        title: "Review copy",
+        columnAlias: "c2",
+        assigneeAlias: "m1",
+        priority: "high",
+        dueOffsetDays: 1,
+      }),
     ]);
     setActiveProvider(fake);
     const before = await w.counts(w.a.id);
@@ -96,7 +102,12 @@ describe.skipIf(!dbAvailable)("ai.draftTask (real Postgres)", () => {
         all,
         new Promise((_, no) => setTimeout(() => no(new Error("calls did not overlap")), 3_000)),
       ]);
-      return { ...json({ title: "x" }), usage: { inputTokens: 1, outputTokens: 1 }, model: "haiku", latencyMs: 1 };
+      return {
+        ...json({ title: "x" }),
+        usage: { inputTokens: 1, outputTokens: 1 },
+        model: "haiku",
+        latencyMs: 1,
+      };
     };
     setActiveProvider(slow);
     const ctx = await w.ctxOf(w.a.users.member);

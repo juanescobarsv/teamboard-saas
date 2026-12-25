@@ -51,14 +51,22 @@ const suggestion = {
   assigneeId: "u1",
   reason: "Overdue and unowned.",
 };
-const base = { boardId: "b1", boardName: "Platform", usage: { used: 3, limit: 100 }, canGenerate: true };
+const base = {
+  boardId: "b1",
+  boardName: "Platform",
+  usage: { used: 3, limit: 100 },
+  canGenerate: true,
+};
 
 describe("TriageView", () => {
   const props = (over: Record<string, unknown> = {}) => ({
     ...base,
     members: [{ id: "u1", name: "Casey Nguyen" }],
     canApply: true,
-    run: vi.fn(async () => ({ ok: true as const, data: { meta: meta(), invalid: false, suggestions: [suggestion] } })),
+    run: vi.fn(async () => ({
+      ok: true as const,
+      data: { meta: meta(), invalid: false, suggestions: [suggestion] },
+    })),
     apply: vi.fn(async () => ({ ok: true as const, data: {} })),
     ...over,
   });
@@ -84,7 +92,10 @@ describe("TriageView", () => {
       assigneeId: "u1",
       source: { feature: "backlog_triage", provider: "replay", runId: "run-1" },
     });
-    expect((screen.getByRole("button", { name: "Approve suggestion for T12" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Approve suggestion for T12" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 
   it("reject changes nothing on the server", async () => {
@@ -104,7 +115,16 @@ describe("TriageView", () => {
   });
 
   it("reports an apply failure on the row", async () => {
-    render(<TriageView {...props({ apply: vi.fn(async () => ({ ok: false as const, error: { code: "not_found", message: "x" } })) })} />);
+    render(
+      <TriageView
+        {...props({
+          apply: vi.fn(async () => ({
+            ok: false as const,
+            error: { code: "not_found", message: "x" },
+          })),
+        })}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Suggest priorities" }));
     fireEvent.click(await screen.findByRole("button", { name: "Approve suggestion for T12" }));
     expect(await screen.findByText(/Could not apply/)).toBeTruthy();
@@ -115,15 +135,34 @@ describe("TriageView", () => {
     const slow = vi.fn(() => new Promise((r) => (release = r)));
     const { rerender } = render(<TriageView {...props({ run: slow })} />);
     fireEvent.click(screen.getByRole("button", { name: "Suggest priorities" }));
-    expect(screen.getByRole("status", { name: "The agent is reading the backlog" }).getAttribute("aria-busy")).toBe("true");
+    expect(
+      screen
+        .getByRole("status", { name: "The agent is reading the backlog" })
+        .getAttribute("aria-busy"),
+    ).toBe("true");
     release({ ok: true, data: { meta: meta(), invalid: false, suggestions: [] } });
     expect(await screen.findByText("Nothing to change")).toBeTruthy();
 
-    rerender(<TriageView {...props({ run: vi.fn(async () => ({ ok: true, data: { meta: meta(), invalid: true, suggestions: [] } })) })} />);
+    rerender(
+      <TriageView
+        {...props({
+          run: vi.fn(async () => ({
+            ok: true,
+            data: { meta: meta(), invalid: true, suggestions: [] },
+          })),
+        })}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Run again" }));
     expect(await screen.findByText(/did not pass validation/)).toBeTruthy();
 
-    rerender(<TriageView {...props({ run: vi.fn(async () => ({ ok: false, error: { code: "limit_reached", message: "x" } })) })} />);
+    rerender(
+      <TriageView
+        {...props({
+          run: vi.fn(async () => ({ ok: false, error: { code: "limit_reached", message: "x" } })),
+        })}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Run again" }));
     expect(await screen.findByText("Monthly AI limit reached")).toBeTruthy();
   });
@@ -140,8 +179,21 @@ describe("TriageView", () => {
   });
 
   it("shows no arguments or preview when the server hid them", async () => {
-    const hidden = meta({ toolCalls: [call({ args: null, digest: { sha256: "abcd1234abcd1234", bytes: 9, preview: null } })] });
-    render(<TriageView {...props({ run: vi.fn(async () => ({ ok: true, data: { meta: hidden, invalid: false, suggestions: [] } })) })} />);
+    const hidden = meta({
+      toolCalls: [
+        call({ args: null, digest: { sha256: "abcd1234abcd1234", bytes: 9, preview: null } }),
+      ],
+    });
+    render(
+      <TriageView
+        {...props({
+          run: vi.fn(async () => ({
+            ok: true,
+            data: { meta: hidden, invalid: false, suggestions: [] },
+          })),
+        })}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Suggest priorities" }));
     expect(await screen.findByText(/visible to owners and admins/)).toBeTruthy();
     expect(screen.queryByText('{"boardId":"b1"}')).toBeNull();
@@ -157,7 +209,10 @@ describe("BottlenecksView", () => {
       severity: "high" as const,
       evidence: [call({ tool: "column_stats" })],
     };
-    const run = vi.fn(async () => ({ ok: true as const, data: { meta: meta(), invalid: false, findings: [finding] } }));
+    const run = vi.fn(async () => ({
+      ok: true as const,
+      data: { meta: meta(), invalid: false, findings: [finding] },
+    }));
     render(<BottlenecksView {...base} run={run} />);
     fireEvent.click(screen.getByRole("button", { name: "Find bottlenecks" }));
     expect(await screen.findByText("Growing queue")).toBeTruthy();
@@ -167,7 +222,10 @@ describe("BottlenecksView", () => {
   });
 
   it("shows the empty state", async () => {
-    const run = vi.fn(async () => ({ ok: true as const, data: { meta: meta(), invalid: false, findings: [] } }));
+    const run = vi.fn(async () => ({
+      ok: true as const,
+      data: { meta: meta(), invalid: false, findings: [] },
+    }));
     render(<BottlenecksView {...base} run={run} />);
     fireEvent.click(screen.getByRole("button", { name: "Find bottlenecks" }));
     expect(await screen.findByText("No bottlenecks found")).toBeTruthy();
@@ -193,7 +251,10 @@ describe("AuditDigestView", () => {
   });
 
   it("shows a failure notice", async () => {
-    const run = vi.fn(async () => ({ ok: false as const, error: { code: "replay_miss", message: "x" } }));
+    const run = vi.fn(async () => ({
+      ok: false as const,
+      error: { code: "replay_miss", message: "x" },
+    }));
     render(<AuditDigestView run={run} />);
     fireEvent.click(screen.getByRole("button", { name: "Summarize the week" }));
     expect(await screen.findByRole("alert")).toBeTruthy();

@@ -1,6 +1,15 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { IconButton } from "./button";
 import { cn } from "./cn";
 import { Icon } from "./icons";
@@ -20,7 +29,15 @@ export function useToast() {
 const toneIcon = { info: "info", success: "check", error: "alert" } as const;
 const toneText = { info: "text-accent", success: "text-good", error: "text-critical" } as const;
 
-function Toast({ item, onDismiss, durationMs }: { item: ToastItem; onDismiss: (id: number) => void; durationMs: number }) {
+function Toast({
+  item,
+  onDismiss,
+  durationMs,
+}: {
+  item: ToastItem;
+  onDismiss: (id: number) => void;
+  durationMs: number;
+}) {
   const sticky = item.tone === "error";
   useEffect(() => {
     if (sticky) return; // errors persist until dismissed
@@ -41,11 +58,20 @@ function Toast({ item, onDismiss, durationMs }: { item: ToastItem; onDismiss: (i
 }
 
 /** Two persistent live regions (polite for info and success, assertive for errors) so announcements are reliable. */
-export function ToastProvider({ children, durationMs = 5000 }: { children: ReactNode; durationMs?: number }) {
+export function ToastProvider({
+  children,
+  durationMs = 5000,
+}: {
+  children: ReactNode;
+  durationMs?: number;
+}) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
   const dismiss = useCallback((id: number) => setItems((l) => l.filter((t) => t.id !== id)), []);
-  const show = useCallback((t: ToastInput) => setItems((l) => [...l, { ...t, id: nextId.current++ }]), []);
+  const show = useCallback(
+    (t: ToastInput) => setItems((l) => [...l, { ...t, id: nextId.current++ }]),
+    [],
+  );
   const api = useMemo(() => ({ show }), [show]);
   const polite = items.filter((t) => t.tone !== "error");
   const assertive = items.filter((t) => t.tone === "error");
@@ -54,12 +80,24 @@ export function ToastProvider({ children, durationMs = 5000 }: { children: React
     <ToastContext.Provider value={api}>
       {children}
       <div className="pointer-events-none fixed inset-x-3 bottom-3 z-[60] flex flex-col gap-2 md:inset-x-auto md:right-4 md:bottom-4 md:w-[360px]">
-        <div data-testid="toast-region" role="status" aria-live="polite" aria-atomic="false" className={region}>
+        <div
+          data-testid="toast-region"
+          role="status"
+          aria-live="polite"
+          aria-atomic="false"
+          className={region}
+        >
           {polite.map((t) => (
             <Toast key={t.id} item={t} onDismiss={dismiss} durationMs={durationMs} />
           ))}
         </div>
-        <div data-testid="toast-region-assertive" role="alert" aria-live="assertive" aria-atomic="false" className={region}>
+        <div
+          data-testid="toast-region-assertive"
+          role="alert"
+          aria-live="assertive"
+          aria-atomic="false"
+          className={region}
+        >
           {assertive.map((t) => (
             <Toast key={t.id} item={t} onDismiss={dismiss} durationMs={durationMs} />
           ))}

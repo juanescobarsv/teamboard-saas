@@ -48,7 +48,12 @@ describe.skipIf(!dbAvailable)("audit endpoints", () => {
     await w.reset();
   });
 
-  const seedEvents = async (organizationId: string, n: number, boardId: string | null, tag = "bulk") => {
+  const seedEvents = async (
+    organizationId: string,
+    n: number,
+    boardId: string | null,
+    tag = "bulk",
+  ) => {
     // Many rows share a timestamp, so the id tiebreak is what keeps paging exact.
     await w.db.owner.db.execute(sql`
       insert into audit_events (id, organization_id, actor_type, actor_id, action, target_type, board_id, summary, created_at)
@@ -103,7 +108,9 @@ describe.skipIf(!dbAvailable)("audit endpoints", () => {
     await seedEvents(org, 80, w.a.board.id);
     await seedEvents(org, 10, null, "other");
     for (const role of ["owner", "admin", "member", "viewer"] as const) {
-      const res = await boardActivity.run(await w.ctxOf(w.a.users[role]), { boardId: w.a.board.id });
+      const res = await boardActivity.run(await w.ctxOf(w.a.users[role]), {
+        boardId: w.a.board.id,
+      });
       if (!res.ok) throw new Error(res.error.message);
       expect(res.data.events).toHaveLength(50);
     }

@@ -1,6 +1,16 @@
 import type { ReactNode, SVGProps } from "react";
 
-export type IconName = "close" | "check" | "alert" | "info" | "warning" | "plus" | "search" | "refresh" | "inbox" | "circle";
+export type IconName =
+  | "close"
+  | "check"
+  | "alert"
+  | "info"
+  | "warning"
+  | "plus"
+  | "search"
+  | "refresh"
+  | "inbox"
+  | "circle";
 
 const paths: Record<IconName, ReactNode> = {
   close: <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />,
@@ -35,7 +45,11 @@ const paths: Record<IconName, ReactNode> = {
   circle: <circle cx="8" cy="8" r="5" />,
 };
 
-export function Icon({ name, size = 14, ...rest }: { name: IconName; size?: number } & Omit<SVGProps<SVGSVGElement>, "name">) {
+export function Icon({
+  name,
+  size = 14,
+  ...rest
+}: { name: IconName; size?: number } & Omit<SVGProps<SVGSVGElement>, "name">) {
   return (
     <svg
       width={size}

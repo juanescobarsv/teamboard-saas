@@ -44,7 +44,11 @@ function fromEvent(event: BoardEvent, taskId: string | null): TaskMutation {
   };
 }
 
-async function assertAssignee(tx: OrgTx, organizationId: string, userId: string | null | undefined) {
+async function assertAssignee(
+  tx: OrgTx,
+  organizationId: string,
+  userId: string | null | undefined,
+) {
   if (userId && !(await isOrgMember(tx, organizationId, userId))) throw new NotFound();
 }
 
@@ -74,7 +78,9 @@ export const snapshot = defineQuery({
         isDone: boardColumns.isDone,
       })
       .from(boardColumns)
-      .where(and(eq(boardColumns.organizationId, ctx.organizationId), eq(boardColumns.boardId, boardId)))
+      .where(
+        and(eq(boardColumns.organizationId, ctx.organizationId), eq(boardColumns.boardId, boardId)),
+      )
       .orderBy(asc(boardColumns.position));
     const rows = await tx
       .select()

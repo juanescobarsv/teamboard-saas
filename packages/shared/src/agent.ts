@@ -61,7 +61,11 @@ export const TriageSuggestionSchema = z.object({
 });
 export type TriageSuggestion = z.infer<typeof TriageSuggestionSchema>;
 
-export const BOTTLENECK_KINDS = ["growing_queue", "blocked_or_stale", "overloaded_assignee"] as const;
+export const BOTTLENECK_KINDS = [
+  "growing_queue",
+  "blocked_or_stale",
+  "overloaded_assignee",
+] as const;
 
 /** Findings name the recorded tool calls (`seq`) that back them; the server attaches the calls. */
 export const BottleneckModelOutputSchema = z.object({

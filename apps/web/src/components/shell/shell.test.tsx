@@ -15,7 +15,8 @@ import { NAV_ITEMS, visibleNav } from "./nav";
 import { Shell } from "./shell";
 
 beforeEach(() => {
-  window.matchMedia ??= ((q: string) => ({ matches: false, media: q }) as MediaQueryList) as typeof window.matchMedia;
+  window.matchMedia ??= ((q: string) =>
+    ({ matches: false, media: q }) as MediaQueryList) as typeof window.matchMedia;
 });
 
 afterEach(() => {
@@ -47,8 +48,15 @@ describe("Shell", () => {
       </Shell>,
     );
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Boards", "Members", "Audit"]);
-    expect(within(nav).getByRole("link", { name: "Boards" })).toHaveAttribute("aria-current", "page");
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Boards", "Members", "Audit"]);
+    expect(within(nav).getByRole("link", { name: "Boards" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Boards");
     expect(screen.getByTestId("org-slot")).toHaveTextContent("Acme");
     expect(screen.getByText("content")).toBeInTheDocument();
@@ -80,17 +88,20 @@ describe("Shell", () => {
 
 describe("badges", () => {
   it("derives labels from env", () => {
-    expect(systemBadges({}).map((b) => b.label)).toEqual(["Synthetic data", "Billing: fake", "AI: replay"]);
-    expect(systemBadges({ BILLING_PROVIDER: "stripe", AI_PROVIDER: "claude-cli" }).map((b) => b.label)).toEqual([
+    expect(systemBadges({}).map((b) => b.label)).toEqual([
       "Synthetic data",
-      "Billing: Stripe test",
-      "AI: claude-cli",
+      "Billing: fake",
+      "AI: replay",
     ]);
+    expect(
+      systemBadges({ BILLING_PROVIDER: "stripe", AI_PROVIDER: "claude-cli" }).map((b) => b.label),
+    ).toEqual(["Synthetic data", "Billing: Stripe test", "AI: claude-cli"]);
     expect(systemBadges({ AI_PROVIDER: " " })[2]!.label).toBe("AI: replay");
   });
   it("renders all three", () => {
     render(<SystemBadges env={{ BILLING_PROVIDER: "fake", AI_PROVIDER: "replay" }} />);
     const g = screen.getByTestId("system-badges");
-    for (const t of ["Synthetic data", "Billing: fake", "AI: replay"]) expect(within(g).getByText(t)).toBeInTheDocument();
+    for (const t of ["Synthetic data", "Billing: fake", "AI: replay"])
+      expect(within(g).getByText(t)).toBeInTheDocument();
   });
 });

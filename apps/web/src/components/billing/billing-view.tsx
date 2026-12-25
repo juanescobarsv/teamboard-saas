@@ -66,7 +66,9 @@ export function BillingView({
               {PLAN_NAME[overview.plan]}
             </span>
             {isPro && overview.cancelAtPeriodEnd ? (
-              <StatusBadge status="warning">Cancels {formatUtc(overview.currentPeriodEnd)}</StatusBadge>
+              <StatusBadge status="warning">
+                Cancels {formatUtc(overview.currentPeriodEnd)}
+              </StatusBadge>
             ) : isPro ? (
               <StatusBadge status="good">
                 {overview.status === "past_due" ? "Past due" : "Active"}
@@ -74,12 +76,14 @@ export function BillingView({
             ) : null}
           </div>
           {isPro && !overview.cancelAtPeriodEnd && overview.currentPeriodEnd && (
-            <p className="text-[13px] text-text-2">Renews {formatUtc(overview.currentPeriodEnd)}.</p>
+            <p className="text-[13px] text-text-2">
+              Renews {formatUtc(overview.currentPeriodEnd)}.
+            </p>
           )}
           {isPro && overview.cancelAtPeriodEnd && (
             <p className="text-[13px] text-text-2">
-              Your subscription stays Pro until the end of the period, then the organization returns to
-              Free.
+              Your subscription stays Pro until the end of the period, then the organization returns
+              to Free.
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -98,12 +102,20 @@ export function BillingView({
               </Button>
             )}
             {isPro && overview.hasSubscription && !overview.cancelAtPeriodEnd && (
-              <Button variant="danger" disabled={pending} onClick={() => run(() => cancelSubscription({}))}>
+              <Button
+                variant="danger"
+                disabled={pending}
+                onClick={() => run(() => cancelSubscription({}))}
+              >
                 Cancel at period end
               </Button>
             )}
             {isPro && overview.hasSubscription && overview.cancelAtPeriodEnd && (
-              <Button variant="primary" disabled={pending} onClick={() => run(() => resumeSubscription({}))}>
+              <Button
+                variant="primary"
+                disabled={pending}
+                onClick={() => run(() => resumeSubscription({}))}
+              >
                 Resume subscription
               </Button>
             )}
@@ -119,7 +131,11 @@ export function BillingView({
       <Panel title="Usage">
         <div className="grid gap-4 p-3 sm:grid-cols-3">
           <Meter label="Seats" value={overview.usage.seats.used} max={overview.usage.seats.limit} />
-          <Meter label="Boards" value={overview.usage.boards.used} max={overview.usage.boards.limit} />
+          <Meter
+            label="Boards"
+            value={overview.usage.boards.used}
+            max={overview.usage.boards.limit}
+          />
           <Meter
             label="AI actions this month"
             value={overview.usage.aiActions.used}
@@ -131,7 +147,11 @@ export function BillingView({
       <Panel
         title="Webhook events"
         actions={
-          <Button variant="secondary" disabled={pending} onClick={() => run(() => retryBillingJobs({}))}>
+          <Button
+            variant="secondary"
+            disabled={pending}
+            onClick={() => run(() => retryBillingJobs({}))}
+          >
             Retry due jobs
           </Button>
         }

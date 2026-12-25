@@ -19,24 +19,55 @@ const variants: Record<ButtonVariant, string> = {
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant };
 
 /** 26px control on desktop, 44px touch target below md. */
-export function Button({ variant = "secondary", className, type = "button", ...rest }: ButtonProps) {
-  return <button type={type} className={cn(base, variants[variant], "min-h-11 px-3 text-[13px] md:min-h-[26px] md:px-2.5", className)} {...rest} />;
+export function Button({
+  variant = "secondary",
+  className,
+  type = "button",
+  ...rest
+}: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={cn(
+        base,
+        variants[variant],
+        "min-h-11 px-3 text-[13px] md:min-h-[26px] md:px-2.5",
+        className,
+      )}
+      {...rest}
+    />
+  );
 }
 
-export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "aria-label"> & {
+export type IconButtonProps = Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  "children" | "aria-label"
+> & {
   /** Required accessible name. */
   label: string;
   icon: IconName;
   variant?: ButtonVariant;
 };
 
-export function IconButton({ label, icon, variant = "ghost", className, type = "button", ...rest }: IconButtonProps) {
+export function IconButton({
+  label,
+  icon,
+  variant = "ghost",
+  className,
+  type = "button",
+  ...rest
+}: IconButtonProps) {
   return (
     <button
       type={type}
       aria-label={label}
       title={label}
-      className={cn(base, variants[variant], "min-h-11 min-w-11 md:min-h-[26px] md:min-w-[26px]", className)}
+      className={cn(
+        base,
+        variants[variant],
+        "min-h-11 min-w-11 md:min-h-[26px] md:min-w-[26px]",
+        className,
+      )}
       {...rest}
     >
       <Icon name={icon} />

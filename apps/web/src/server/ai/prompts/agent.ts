@@ -18,8 +18,19 @@ export const AGENT_MAX_OUTPUT_TOKENS = 2000;
 
 /** The only tools each feature may call; the runner refuses any other and the CLI is launched with only these. */
 export const FEATURE_TOOLS: Record<AgentFeature, readonly McpToolName[]> = {
-  backlog_triage: ["list_backlog_items", "assignee_load", "column_stats", "task_age_and_cycle_time"],
-  sprint_bottlenecks: ["column_stats", "list_backlog_items", "assignee_load", "board_stats", "task_age_and_cycle_time"],
+  backlog_triage: [
+    "list_backlog_items",
+    "assignee_load",
+    "column_stats",
+    "task_age_and_cycle_time",
+  ],
+  sprint_bottlenecks: [
+    "column_stats",
+    "list_backlog_items",
+    "assignee_load",
+    "board_stats",
+    "task_age_and_cycle_time",
+  ],
   audit_digest: ["recent_audit_events"],
 };
 

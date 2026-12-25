@@ -50,12 +50,20 @@ function titleOf(type: string, payload: unknown): string | null {
 }
 
 /** When the board was created; `not_found` for a foreign or archived board. */
-export async function loadBoardCreatedAt(tx: OrgTx, organizationId: string, boardId: string): Promise<Date> {
+export async function loadBoardCreatedAt(
+  tx: OrgTx,
+  organizationId: string,
+  boardId: string,
+): Promise<Date> {
   const [board] = await tx
     .select({ createdAt: boards.createdAt })
     .from(boards)
     .where(
-      and(eq(boards.organizationId, organizationId), eq(boards.id, boardId), isNull(boards.archivedAt)),
+      and(
+        eq(boards.organizationId, organizationId),
+        eq(boards.id, boardId),
+        isNull(boards.archivedAt),
+      ),
     );
   if (!board) throw new NotFound();
   return board.createdAt;
@@ -105,10 +113,7 @@ export async function loadSummaryInput(
     .from(boardEvents)
     .leftJoin(
       tasks,
-      and(
-        eq(tasks.organizationId, boardEvents.organizationId),
-        eq(tasks.id, boardEvents.taskId),
-      ),
+      and(eq(tasks.organizationId, boardEvents.organizationId), eq(tasks.id, boardEvents.taskId)),
     )
     .where(
       and(
@@ -169,9 +174,7 @@ export async function loadSummaryInput(
       desc(tasks.number),
     )
     .limit(SUMMARY_MAX_TASKS + 1);
-  const taskRows = candidates
-    .slice(0, SUMMARY_MAX_TASKS)
-    .sort((a, b) => a.number - b.number);
+  const taskRows = candidates.slice(0, SUMMARY_MAX_TASKS).sort((a, b) => a.number - b.number);
 
   return {
     boardName: board.name,

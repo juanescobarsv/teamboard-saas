@@ -24,14 +24,18 @@ export function PaletteMount({ role }: { role: Role }) {
     routerRef.current = router;
   });
 
-  useShortcut("mod+k", () => {
-    setHelp(false);
-    setOpen((o) => !o);
-  }, {
-    description: "Open the command palette",
-    allowInInputs: true,
-    allowInDialogs: true,
-  });
+  useShortcut(
+    "mod+k",
+    () => {
+      setHelp(false);
+      setOpen((o) => !o);
+    },
+    {
+      description: "Open the command palette",
+      allowInInputs: true,
+      allowInDialogs: true,
+    },
+  );
   useShortcut("?", () => setHelp(true), { description: "Show keyboard shortcuts" });
 
   useEffect(() => {
@@ -63,7 +67,12 @@ export function PaletteMount({ role }: { role: Role }) {
 
   return (
     <>
-      <Button variant="ghost" className="ml-auto" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Button
+        variant="ghost"
+        className="ml-auto"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
         <Icon name="search" size={12} />
         Commands
         <span className="hidden md:inline">

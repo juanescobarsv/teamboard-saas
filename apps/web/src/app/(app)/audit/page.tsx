@@ -21,7 +21,12 @@ export default async function AuditPage({
   if (!res.ok) {
     if (res.error.code === "forbidden" || res.error.code === "not_found") notFound();
     if (res.error.code === "invalid_input") redirect("/audit");
-    return <ErrorState title="The audit log could not be loaded" description="Reload the page to try again." />;
+    return (
+      <ErrorState
+        title="The audit log could not be loaded"
+        description="Reload the page to try again."
+      />
+    );
   }
   const names = members.ok ? Object.fromEntries(members.data.map((m) => [m.userId, m.name])) : {};
   return (

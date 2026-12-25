@@ -3,9 +3,14 @@ import { expect, test, demoSignIn } from "./fixtures";
 
 const SHOTS = path.resolve(__dirname, "../../../docs/screenshots");
 
-test("board page renders columns, cards, status and activity; foreign ids 404", async ({ page }) => {
+test("board page renders columns, cards, status and activity; foreign ids 404", async ({
+  page,
+}) => {
   await demoSignIn(page, "avery", "acme");
-  await page.getByRole("link", { name: /Q4 Launch/ }).first().click();
+  await page
+    .getByRole("link", { name: /Q4 Launch/ })
+    .first()
+    .click();
   await page.waitForURL(/\/boards\/.+/);
   await expect(page.getByTestId("board-column")).toHaveCount(4);
   await expect(page.getByTestId("task-card").first()).toBeVisible();
@@ -24,7 +29,10 @@ test("board page renders columns, cards, status and activity; foreign ids 404", 
         await page.goto(url);
         await expect(page.getByTestId("task-card").first()).toBeVisible();
         await expect(page.getByTestId("connection-status")).toHaveText("Live");
-        await page.screenshot({ path: path.join(SHOTS, `board-${scheme}-${label}.png`), fullPage: false });
+        await page.screenshot({
+          path: path.join(SHOTS, `board-${scheme}-${label}.png`),
+          fullPage: false,
+        });
       }
     }
   }

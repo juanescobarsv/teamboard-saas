@@ -49,7 +49,8 @@ const schema = z
         ctx.addIssue({
           code: "custom",
           path: ["STRIPE_SECRET_KEY"],
-          message: "STRIPE_SECRET_KEY must be a test-mode key (sk_test_ or rk_test_); live keys are refused",
+          message:
+            "STRIPE_SECRET_KEY must be a test-mode key (sk_test_ or rk_test_); live keys are refused",
         });
       }
     }

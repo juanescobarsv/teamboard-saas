@@ -18,18 +18,37 @@ export type MembersViewProps = {
 };
 
 /** Members page body. Every section is gated by the one permission matrix. */
-export function MembersView({ role, currentUserId, orgName, members, invitations, seats, demoLocked = false }: MembersViewProps) {
+export function MembersView({
+  role,
+  currentUserId,
+  orgName,
+  members,
+  invitations,
+  seats,
+  demoLocked = false,
+}: MembersViewProps) {
   const canInvite = !demoLocked && can(role, "invitation", "create");
   const canSeeInvitations = can(role, "invitation", "read");
   return (
     <div className="flex flex-col gap-4">
       {demoLocked && (
-        <p role="note" data-testid="demo-locked" className="rounded-panel border border-border p-3 text-[13px] text-text-2">
-          This demo organization is shared by every visitor, so invitations, roles, removal and deletion are locked here. Sign out and create an account with your own organization to try them.
+        <p
+          role="note"
+          data-testid="demo-locked"
+          className="rounded-panel border border-border p-3 text-[13px] text-text-2"
+        >
+          This demo organization is shared by every visitor, so invitations, roles, removal and
+          deletion are locked here. Sign out and create an account with your own organization to try
+          them.
         </p>
       )}
       {canInvite && <InviteForm seats={seats} role={role} />}
-      <MembersTable members={members} role={role} currentUserId={currentUserId} readOnly={demoLocked} />
+      <MembersTable
+        members={members}
+        role={role}
+        currentUserId={currentUserId}
+        readOnly={demoLocked}
+      />
       {canSeeInvitations && <InvitationsPanel invitations={invitations} />}
       {!demoLocked && <OrgZones role={role} orgName={orgName} />}
     </div>

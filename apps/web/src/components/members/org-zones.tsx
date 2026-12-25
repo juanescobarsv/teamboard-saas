@@ -31,7 +31,11 @@ export function OrgZones({ role, orgName }: { role: Role; orgName: string }) {
         router.refresh();
         return;
       }
-      setError(res.error.code === "conflict" ? "You are the last owner. Make someone else an owner first." : messageFor(res.error.code));
+      setError(
+        res.error.code === "conflict"
+          ? "You are the last owner. Make someone else an owner first."
+          : messageFor(res.error.code),
+      );
     });
   }
 
@@ -66,8 +70,13 @@ export function OrgZones({ role, orgName }: { role: Role; orgName: string }) {
           </Button>
         </div>
         {canDelete && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3" data-testid="delete-zone">
-            <p className="text-text-2">Delete the organization with all boards, tasks and history. This cannot be undone.</p>
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
+            data-testid="delete-zone"
+          >
+            <p className="text-text-2">
+              Delete the organization with all boards, tasks and history. This cannot be undone.
+            </p>
             <Button variant="danger" onClick={() => setOpen(true)}>
               Delete organization
             </Button>
@@ -85,7 +94,13 @@ export function OrgZones({ role, orgName }: { role: Role; orgName: string }) {
           description={`Type ${orgName} to confirm.`}
         >
           <form onSubmit={remove} className="flex flex-col gap-3">
-            <Input label="Organization name" value={typed} autoComplete="off" data-autofocus onChange={(e) => setTyped(e.target.value)} />
+            <Input
+              label="Organization name"
+              value={typed}
+              autoComplete="off"
+              data-autofocus
+              onChange={(e) => setTyped(e.target.value)}
+            />
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setOpen(false)}>
                 Cancel

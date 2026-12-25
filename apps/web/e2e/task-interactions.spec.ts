@@ -3,7 +3,10 @@ import { expect, test, demoSignIn } from "./fixtures";
 
 async function openBoard(page: import("@playwright/test").Page, user: "avery" | "kai") {
   await demoSignIn(page, user, "acme");
-  await page.getByRole("link", { name: /Q4 Launch/ }).first().click();
+  await page
+    .getByRole("link", { name: /Q4 Launch/ })
+    .first()
+    .click();
   await page.waitForURL(/\/boards\/.+/);
   await expect(page.getByTestId("connection-status")).toHaveText("Live");
 }
@@ -30,15 +33,21 @@ test("create with c, edit, and move a task by keyboard and by pointer", async ({
   await expect(edited).toBeVisible();
 
   // Keyboard move to the next column.
-  const columnOf = (c: import("@playwright/test").Locator) => c.locator("xpath=ancestor::section[@data-column-id]").getAttribute("data-column-id");
+  const columnOf = (c: import("@playwright/test").Locator) =>
+    c.locator("xpath=ancestor::section[@data-column-id]").getAttribute("data-column-id");
   const before = await columnOf(edited);
   await edited.focus();
   await page.keyboard.press("Alt+Shift+ArrowRight");
-  await expect.poll(() => columnOf(page.getByTestId("task-card").filter({ hasText: `${title} edited` }))).not.toBe(before);
+  await expect
+    .poll(() => columnOf(page.getByTestId("task-card").filter({ hasText: `${title} edited` })))
+    .not.toBe(before);
 
   // Pointer drag back to the first column.
   await expect(edited).not.toHaveAttribute("aria-busy", "true");
-  const handle = page.getByTestId("task-card").filter({ hasText: `${title} edited` }).getByTestId("drag-handle");
+  const handle = page
+    .getByTestId("task-card")
+    .filter({ hasText: `${title} edited` })
+    .getByTestId("drag-handle");
   const target = page.locator(`[data-column-id="${before}"] [data-testid="task-card"]`).first();
   await handle.scrollIntoViewIfNeeded();
   const from = (await handle.boundingBox())!;
@@ -47,7 +56,9 @@ test("create with c, edit, and move a task by keyboard and by pointer", async ({
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
   await page.mouse.up();
-  await expect.poll(() => columnOf(page.getByTestId("task-card").filter({ hasText: `${title} edited` }))).toBe(before);
+  await expect
+    .poll(() => columnOf(page.getByTestId("task-card").filter({ hasText: `${title} edited` })))
+    .toBe(before);
 
   // Survives a reload: the writes were persisted.
   await page.reload();
@@ -78,7 +89,12 @@ test("screenshots of the task dialog (CAPTURE_SCREENSHOTS=1)", async ({ page }) 
       await expect(page.getByTestId("connection-status")).toHaveText("Live");
       await page.getByTestId("task-card").first().click();
       await expect(page.getByRole("dialog", { name: "Edit task" })).toBeVisible();
-      await page.screenshot({ path: path.resolve(__dirname, `../../../docs/screenshots/task-dialog-${scheme}-${label}.png`) });
+      await page.screenshot({
+        path: path.resolve(
+          __dirname,
+          `../../../docs/screenshots/task-dialog-${scheme}-${label}.png`,
+        ),
+      });
     }
   }
 });

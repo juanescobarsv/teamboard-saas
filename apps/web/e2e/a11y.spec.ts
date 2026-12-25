@@ -11,9 +11,13 @@ async function setTheme(page: Page, theme: (typeof THEMES)[number]) {
 }
 
 async function expectNoSeriousViolations(page: Page, label: string) {
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
   const bad = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-  const summary = bad.map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
+  const summary = bad.map(
+    (v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`,
+  );
   expect(summary, `${label}: ${summary.join("\n")}`).toEqual([]);
 }
 
@@ -28,7 +32,10 @@ for (const theme of THEMES) {
   test(`axe: board, members, billing, audit, ${theme}`, async ({ page }) => {
     await setTheme(page, theme);
     await demoSignIn(page, "avery", "acme");
-    await page.getByRole("link", { name: /Q4 Launch/ }).first().click();
+    await page
+      .getByRole("link", { name: /Q4 Launch/ })
+      .first()
+      .click();
     await page.waitForURL(/\/boards\/.+/);
     await expect(page.getByTestId("task-card").first()).toBeVisible();
     await expect(page.getByTestId("connection-status")).toHaveText("Live");

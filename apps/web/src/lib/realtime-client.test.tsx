@@ -57,7 +57,10 @@ type Ctx = {
   client: RealtimeClient;
 };
 
-function setup(fetchImpl: ReturnType<typeof vi.fn>, extra: Partial<ConstructorParameters<typeof RealtimeClient>[0]> = {}): Ctx {
+function setup(
+  fetchImpl: ReturnType<typeof vi.fn>,
+  extra: Partial<ConstructorParameters<typeof RealtimeClient>[0]> = {},
+): Ctx {
   const engine = new SyncEngine(emptyBoard("B"));
   const statuses: RealtimeStatus[] = [];
   const lost: string[] = [];
@@ -165,7 +168,9 @@ describe("RealtimeClient", () => {
   });
 
   it("catches up over JSON on a gap, then reconnects", async () => {
-    const fetchImpl = vi.fn(() => json({ events: [created(1), created(2), created(3)], lastSeq: 3 }));
+    const fetchImpl = vi.fn(() =>
+      json({ events: [created(1), created(2), created(3)], lastSeq: 3 }),
+    );
     const c = setup(fetchImpl);
     c.client.start();
     FakeES.all[0]?.onopen?.({});
@@ -337,7 +342,9 @@ describe("RealtimeClient", () => {
     expect(fetchImpl.mock.calls.length).toBeLessThanOrEqual(5);
     const before = loadSnapshot.mock.calls.length;
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(loadSnapshot.mock.calls.length - before).toBeLessThanOrEqual(60_000 / BACKOFF_MAX_MS + 2);
+    expect(loadSnapshot.mock.calls.length - before).toBeLessThanOrEqual(
+      60_000 / BACKOFF_MAX_MS + 2,
+    );
     down = false;
     await vi.advanceTimersByTimeAsync(BACKOFF_MAX_MS + 10);
     expect(c.engine.seq).toBe(700);

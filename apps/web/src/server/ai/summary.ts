@@ -102,7 +102,8 @@ export async function* summaryFrames(opts: {
       yield { type: "flag", reason: "line_dropped", why: "over_limit" };
       return;
     }
-    if (res.removed.length) yield { type: "flag", reason: "citation_removed", removed: res.removed };
+    if (res.removed.length)
+      yield { type: "flag", reason: "citation_removed", removed: res.removed };
     stats.items += 1;
     yield { type: "item", ...res.item };
   };

@@ -16,7 +16,12 @@ export default async function SummaryPage({ params }: { params: Promise<{ boardI
   if (!snap.ok) {
     const code = snap.error.code;
     if (code === "not_found" || code === "forbidden" || code === "invalid_input") notFound();
-    return <ErrorState title="The summary could not be loaded" description="Reload the page to try again." />;
+    return (
+      <ErrorState
+        title="The summary could not be loaded"
+        description="Reload the page to try again."
+      />
+    );
   }
   const usage = await aiUsage.run(ctx, {});
   const taskIds = Object.fromEntries(snap.data.tasks.map((t) => [`T${t.number}`, t.id]));

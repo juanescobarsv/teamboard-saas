@@ -53,7 +53,9 @@ export function DemoSignIn({ accounts }: { accounts: DemoAccount[] }) {
         <h2 id="demo-heading" className="text-[15px] font-semibold text-text">
           Demo accounts
         </h2>
-        <p className="text-[12px] text-text-2">One click signs you in as a seeded, synthetic user.</p>
+        <p className="text-[12px] text-text-2">
+          One click signs you in as a seeded, synthetic user.
+        </p>
       </div>
       {failure && <FormFailure view={failure} />}
       {orgs.map((org) => (

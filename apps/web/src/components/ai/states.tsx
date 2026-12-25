@@ -1,7 +1,14 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui";
 
-export type AiFailure = "replay_miss" | "limit_reached" | "daily_guard" | "rate_limited" | "unavailable" | "forbidden" | "error";
+export type AiFailure =
+  | "replay_miss"
+  | "limit_reached"
+  | "daily_guard"
+  | "rate_limited"
+  | "unavailable"
+  | "forbidden"
+  | "error";
 
 /** Classifies an error code (and message, for the daily guard) from an action or HTTP result. */
 export function classifyFailure(code: string | undefined, message?: string): AiFailure {
@@ -39,7 +46,11 @@ const COPY: Record<AiFailure, { status: "warning" | "critical"; title: string; b
     title: "AI is unavailable",
     body: "The AI provider could not be reached. Nothing was charged. Try again shortly.",
   },
-  forbidden: { status: "critical", title: "Not allowed", body: "Your role cannot use AI features here." },
+  forbidden: {
+    status: "critical",
+    title: "Not allowed",
+    body: "Your role cannot use AI features here.",
+  },
   error: { status: "critical", title: "Something went wrong", body: "Try again." },
 };
 
@@ -50,10 +61,20 @@ const BOARD_MISS: (typeof COPY)["replay_miss"] = {
   body: "This deployment replays recorded answers, and only the seeded demo boards have one. Open a seeded board to see this feature.",
 };
 
-export function FailureNotice({ failure, subject = "sentence" }: { failure: AiFailure; subject?: "sentence" | "board" }) {
+export function FailureNotice({
+  failure,
+  subject = "sentence",
+}: {
+  failure: AiFailure;
+  subject?: "sentence" | "board";
+}) {
   const c = failure === "replay_miss" && subject === "board" ? BOARD_MISS : COPY[failure];
   return (
-    <div role="alert" data-failure={failure} className="flex flex-col gap-1.5 rounded-panel border border-border p-3 text-[13px]">
+    <div
+      role="alert"
+      data-failure={failure}
+      className="flex flex-col gap-1.5 rounded-panel border border-border p-3 text-[13px]"
+    >
       <StatusBadge status={c.status}>{c.title}</StatusBadge>
       <p className="text-text-2">{c.body}</p>
       {failure === "limit_reached" && (

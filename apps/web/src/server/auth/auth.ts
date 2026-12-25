@@ -40,9 +40,7 @@ export function createAuth(db: Db, secret: string, opts: AuthOptions = {}) {
         "/sign-in/email": { window: 60, max: opts.signInMax ?? 5 },
         // ADR-022: sign-up gets its own rule next to sign-in.
         "/sign-up/email": { window: 60, max: opts.signUpMax ?? 5 },
-        ...(opts.demoMode
-          ? { [DEMO_SIGN_IN_PATH]: { window: 60, max: opts.signInMax ?? 5 } }
-          : {}),
+        ...(opts.demoMode ? { [DEMO_SIGN_IN_PATH]: { window: 60, max: opts.signInMax ?? 5 } } : {}),
       },
     },
     plugins: [

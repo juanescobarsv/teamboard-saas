@@ -3,10 +3,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { listShortcuts, registerShortcut, useShortcut } from "./shortcuts";
 
 function press(target: Element | Document, key: string, init: KeyboardEventInit = {}) {
-  target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+  target.dispatchEvent(
+    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }),
+  );
 }
 
-function Probe({ keys, fn, allowInInputs }: { keys: string; fn: () => void; allowInInputs?: boolean }) {
+function Probe({
+  keys,
+  fn,
+  allowInInputs,
+}: {
+  keys: string;
+  fn: () => void;
+  allowInInputs?: boolean;
+}) {
   useShortcut(keys, fn, { allowInInputs });
   return null;
 }

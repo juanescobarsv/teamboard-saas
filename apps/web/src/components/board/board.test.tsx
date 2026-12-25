@@ -8,11 +8,24 @@ import { fail } from "@teamboard/shared/errors";
 
 const nav = vi.hoisted(() => ({ replace: vi.fn() }));
 const toast = vi.hoisted(() => ({ show: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: nav.replace, refresh: vi.fn() }) }));
-vi.mock("@/app/_actions/tasks", () => ({ createTask: vi.fn(), updateTask: vi.fn(), moveTask: vi.fn(), loadSnapshot: vi.fn() }));
-vi.mock("@/components/ui/toast", async (orig) => ({ ...(await orig<object>()), useToast: () => toast }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: nav.replace, refresh: vi.fn() }),
+}));
+vi.mock("@/app/_actions/tasks", () => ({
+  createTask: vi.fn(),
+  updateTask: vi.fn(),
+  moveTask: vi.fn(),
+  loadSnapshot: vi.fn(),
+}));
+vi.mock("@/components/ui/toast", async (orig) => ({
+  ...(await orig<object>()),
+  useToast: () => toast,
+}));
 
-const sync = vi.hoisted(() => ({ opts: null as null | { engine: unknown; onAccessLost?: () => void }, status: "live" }));
+const sync = vi.hoisted(() => ({
+  opts: null as null | { engine: unknown; onAccessLost?: () => void },
+  status: "live",
+}));
 vi.mock("./use-board-sync", () => ({
   useBoardSync: (o: { engine: unknown; onAccessLost?: () => void }) => {
     sync.opts = o;
@@ -32,8 +45,30 @@ const snapshot: SnapshotData = {
     { id: "c2", name: "Done", position: "a1", isDone: true },
   ],
   tasks: [
-    { id: "t1", number: 7, title: "Write spec", columnId: "c1", position: "a0", version: 1, description: null, assigneeId: "u1", priority: "urgent", dueDate: "2026-12-05" },
-    { id: "t2", number: 8, title: "Ship it", columnId: "c2", position: "a0", version: 1, description: null, assigneeId: null, priority: "low", dueDate: null },
+    {
+      id: "t1",
+      number: 7,
+      title: "Write spec",
+      columnId: "c1",
+      position: "a0",
+      version: 1,
+      description: null,
+      assigneeId: "u1",
+      priority: "urgent",
+      dueDate: "2026-12-05",
+    },
+    {
+      id: "t2",
+      number: 8,
+      title: "Ship it",
+      columnId: "c2",
+      position: "a0",
+      version: 1,
+      description: null,
+      assigneeId: null,
+      priority: "low",
+      dueDate: null,
+    },
   ],
   lastSeq: 2,
 };
@@ -58,7 +93,17 @@ afterEach(cleanup);
 describe("Board", () => {
   it("server HTML contains every column and card", () => {
     const html = renderToString(<Board {...props} />);
-    for (const text of ["Backlog", "Done", "Write spec", "Ship it", "Avery Quinn", "Urgent", "Unassigned", "Dec 5", "feed"]) {
+    for (const text of [
+      "Backlog",
+      "Done",
+      "Write spec",
+      "Ship it",
+      "Avery Quinn",
+      "Urgent",
+      "Unassigned",
+      "Dec 5",
+      "feed",
+    ]) {
       expect(html).toContain(text);
     }
   });
@@ -82,7 +127,9 @@ describe("Board", () => {
   it("add-task affordance follows can(task, create) for every role", () => {
     for (const role of ROLES) {
       const { unmount } = render(<Board {...props} role={role} />);
-      expect(screen.queryAllByRole("button", { name: "Add task" }).length > 0, role).toBe(can(role, "task", "create"));
+      expect(screen.queryAllByRole("button", { name: "Add task" }).length > 0, role).toBe(
+        can(role, "task", "create"),
+      );
       unmount();
     }
   });
@@ -97,7 +144,13 @@ describe("Board", () => {
         mutationId: null,
         actorId: "u2",
         createdAt: "2026-01-01T00:00:00.000Z",
-        payload: { taskId: "t3", number: 9, title: "From elsewhere", columnId: "c1", position: "a1" },
+        payload: {
+          taskId: "t3",
+          number: 9,
+          title: "From elsewhere",
+          columnId: "c1",
+          position: "a1",
+        },
       } as unknown as BoardEvent);
     });
     expect(screen.getByText("From elsewhere")).toBeTruthy();
@@ -112,39 +165,79 @@ describe("Board", () => {
 });
 
 describe("board store", () => {
-  const ok = (events: BoardEvent[]) => Promise.resolve({ ok: true as const, data: { events, task: { id: "t1", version: 2 } } });
+  const ok = (events: BoardEvent[]) =>
+    Promise.resolve({ ok: true as const, data: { events, task: { id: "t1", version: 2 } } });
 
   it("dispatches optimistically, then confirms through the action result", async () => {
     const update = vi.fn(() =>
-      ok([{ seq: 3, type: "task.updated", mutationId: "m1", actorId: "u", createdAt: "x", payload: { taskId: "t1", version: 2, title: "Renamed" } } as unknown as BoardEvent]),
+      ok([
+        {
+          seq: 3,
+          type: "task.updated",
+          mutationId: "m1",
+          actorId: "u",
+          createdAt: "x",
+          payload: { taskId: "t1", version: 2, title: "Renamed" },
+        } as unknown as BoardEvent,
+      ]),
     );
-    const store = createBoardStore({ boardId: "b1", initial: snapshotToState(snapshot), actions: { create: vi.fn(), update, move: vi.fn() } });
-    const p = store.dispatch({ mutationId: "m1", op: { kind: "update", taskId: "t1", patch: { title: "Renamed" } } });
+    const store = createBoardStore({
+      boardId: "b1",
+      initial: snapshotToState(snapshot),
+      actions: { create: vi.fn(), update, move: vi.fn() },
+    });
+    const p = store.dispatch({
+      mutationId: "m1",
+      op: { kind: "update", taskId: "t1", patch: { title: "Renamed" } },
+    });
     expect(store.getView().tasks.find((t) => t.id === "t1")?.title).toBe("Renamed");
     expect(store.getView().tasks.find((t) => t.id === "t1")?.pending).toBe(true);
     await p;
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ boardId: "b1", taskId: "t1", expectedVersion: 1, mutationId: "m1" }));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        boardId: "b1",
+        taskId: "t1",
+        expectedVersion: 1,
+        mutationId: "m1",
+      }),
+    );
     expect(store.getView().tasks.find((t) => t.id === "t1")?.pending).toBe(false);
     expect(store.engine.seq).toBe(3);
   });
 
   it("rolls back when the action is refused", async () => {
     const move = vi.fn(() => Promise.resolve(fail("stale")));
-    const store = createBoardStore({ boardId: "b1", initial: snapshotToState(snapshot), actions: { create: vi.fn(), update: vi.fn(), move } });
+    const store = createBoardStore({
+      boardId: "b1",
+      initial: snapshotToState(snapshot),
+      actions: { create: vi.fn(), update: vi.fn(), move },
+    });
     const notes: string[] = [];
     store.engine.onRollback((n) => notes.push(n.code));
-    await store.dispatch({ mutationId: "m2", op: { kind: "move", taskId: "t1", toColumnId: "c2", position: "a1" } });
+    await store.dispatch({
+      mutationId: "m2",
+      op: { kind: "move", taskId: "t1", toColumnId: "c2", position: "a1" },
+    });
     expect(store.getView().tasks.find((t) => t.id === "t1")?.columnId).toBe("c1");
     expect(notes).toEqual(["stale"]);
-    expect(move).toHaveBeenCalledWith(expect.objectContaining({ toColumnId: "c2", afterId: "t2", beforeId: null }));
+    expect(move).toHaveBeenCalledWith(
+      expect.objectContaining({ toColumnId: "c2", afterId: "t2", beforeId: null }),
+    );
   });
 
   it("a thrown action rolls back as unavailable", async () => {
     const create = vi.fn(() => Promise.reject(new Error("net")));
-    const store = createBoardStore({ boardId: "b1", initial: snapshotToState(snapshot), actions: { create, update: vi.fn(), move: vi.fn() } });
+    const store = createBoardStore({
+      boardId: "b1",
+      initial: snapshotToState(snapshot),
+      actions: { create, update: vi.fn(), move: vi.fn() },
+    });
     const notes: string[] = [];
     store.engine.onRollback((n) => notes.push(n.code));
-    await store.dispatch({ mutationId: "m3", op: { kind: "create", columnId: "c1", position: "a5", title: "X" } });
+    await store.dispatch({
+      mutationId: "m3",
+      op: { kind: "create", columnId: "c1", position: "a5", title: "X" },
+    });
     expect(notes).toEqual(["unavailable"]);
     expect(store.getView().tasks).toHaveLength(2);
   });
@@ -161,14 +254,33 @@ describe("board store ordering", () => {
       return {
         ok: true as const,
         data: {
-          events: [{ seq: calls.length + 2, type: "task.updated", mutationId: i.mutationId, actorId: "u", at: "x", payload: { taskId: "t1", version: calls.length + 1, title: "x" } } as unknown as BoardEvent],
+          events: [
+            {
+              seq: calls.length + 2,
+              type: "task.updated",
+              mutationId: i.mutationId,
+              actorId: "u",
+              at: "x",
+              payload: { taskId: "t1", version: calls.length + 1, title: "x" },
+            } as unknown as BoardEvent,
+          ],
           task: { id: "t1", version: calls.length + 1 },
         },
       };
     });
-    const store = createBoardStore({ boardId: "b1", initial: snapshotToState(snapshot), actions: { create: vi.fn(), update, move: vi.fn() } });
-    const p1 = store.dispatch({ mutationId: "a", op: { kind: "update", taskId: "t1", patch: { title: "one" } } });
-    const p2 = store.dispatch({ mutationId: "b", op: { kind: "update", taskId: "t1", patch: { title: "two" } } });
+    const store = createBoardStore({
+      boardId: "b1",
+      initial: snapshotToState(snapshot),
+      actions: { create: vi.fn(), update, move: vi.fn() },
+    });
+    const p1 = store.dispatch({
+      mutationId: "a",
+      op: { kind: "update", taskId: "t1", patch: { title: "one" } },
+    });
+    const p2 = store.dispatch({
+      mutationId: "b",
+      op: { kind: "update", taskId: "t1", patch: { title: "two" } },
+    });
     await Promise.resolve();
     expect(update).toHaveBeenCalledTimes(1);
     release();
@@ -181,12 +293,28 @@ describe("createBoardStore", () => {
   it("never names a card that is still being created as a neighbour of a move", async () => {
     const move = vi.fn(() => Promise.resolve(fail("unavailable")));
     const actions = { create: () => new Promise<never>(() => undefined), update: vi.fn(), move };
-    const store = createBoardStore({ boardId: "b1", initial: snapshotToState(snapshot), actions: actions as never });
+    const store = createBoardStore({
+      boardId: "b1",
+      initial: snapshotToState(snapshot),
+      actions: actions as never,
+    });
     void store.dispatch({
       mutationId: "MUT-1",
-      op: { kind: "create", columnId: "c1", position: "a1", title: "Pending", description: null, assigneeId: null, priority: "low", dueDate: null },
+      op: {
+        kind: "create",
+        columnId: "c1",
+        position: "a1",
+        title: "Pending",
+        description: null,
+        assigneeId: null,
+        priority: "low",
+        dueDate: null,
+      },
     });
-    await store.dispatch({ mutationId: "MUT-2", op: { kind: "move", taskId: "t2", toColumnId: "c1", position: "a2" } });
+    await store.dispatch({
+      mutationId: "MUT-2",
+      op: { kind: "move", taskId: "t2", toColumnId: "c1", position: "a2" },
+    });
     expect(move).toHaveBeenCalledWith(expect.objectContaining({ afterId: "t1", beforeId: null }));
   });
 });

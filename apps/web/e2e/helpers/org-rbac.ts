@@ -12,14 +12,21 @@ export async function createAndOpenBoard(page: Page, name: string) {
   await page.getByRole("button", { name: "New board" }).click();
   await page.getByLabel("Board name").fill(name);
   await page.getByRole("button", { name: "Create board" }).click();
-  await page.getByRole("link", { name: new RegExp(name) }).first().click();
+  await page
+    .getByRole("link", { name: new RegExp(name) })
+    .first()
+    .click();
   await page.waitForURL(/\/boards\/.+/);
   await expect(page.getByTestId("connection-status")).toHaveText("Live");
   return new URL(page.url()).pathname;
 }
 
 /** Invites `email` on `/members` and returns the link the "Copy link" button puts on the clipboard. */
-export async function inviteAndCopyLink(page: Page, email: string, role: "member" | "viewer" | "admin" = "member") {
+export async function inviteAndCopyLink(
+  page: Page,
+  email: string,
+  role: "member" | "viewer" | "admin" = "member",
+) {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/members");
   await page.getByLabel("Email", { exact: true }).fill(email);
@@ -35,7 +42,11 @@ export async function inviteAndCopyLink(page: Page, email: string, role: "member
 }
 
 /** Changes a member's role on `/members` and waits until the server-rendered row shows it. */
-export async function changeRole(page: Page, memberName: string, role: "admin" | "member" | "viewer") {
+export async function changeRole(
+  page: Page,
+  memberName: string,
+  role: "admin" | "member" | "viewer",
+) {
   await page.goto("/members");
   await page.getByLabel(`Role of ${memberName}`).selectOption(role);
   await expect(page.getByLabel(`Role of ${memberName}`)).toHaveValue(role);

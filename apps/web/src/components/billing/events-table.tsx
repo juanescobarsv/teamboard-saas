@@ -62,6 +62,11 @@ export function EventsTable({ events, onRedeliver, busy }: EventsTableProps) {
     });
   }
   return (
-    <Table caption="Billing webhook events" columns={columns} rows={events as Row[]} rowKey={(e) => e.id} />
+    <Table
+      caption="Billing webhook events"
+      columns={columns}
+      rows={events as Row[]}
+      rowKey={(e) => e.id}
+    />
   );
 }

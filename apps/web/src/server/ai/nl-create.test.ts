@@ -28,7 +28,13 @@ describe("runDraft", () => {
 
   it("resolves aliases and anchors the due date to today", async () => {
     const provider = createFakeProvider([
-      json({ title: "Fix", columnAlias: "c2", assigneeAlias: "m1", priority: "high", dueOffsetDays: 3 }),
+      json({
+        title: "Fix",
+        columnAlias: "c2",
+        assigneeAlias: "m1",
+        priority: "high",
+        dueOffsetDays: 3,
+      }),
     ]);
     const run = await runDraft({ ...base, sentence: "Fix", provider });
     expect(run.outcome).toMatchObject({

@@ -14,7 +14,10 @@ export type ShortcutOptions = {
 };
 
 /** `run` may return `false` to leave the event unhandled, which keeps the browser default (arrow-key scrolling). */
-export type Shortcut = ShortcutOptions & { keys: string; run: (e: KeyboardEvent) => void | boolean };
+export type Shortcut = ShortcutOptions & {
+  keys: string;
+  run: (e: KeyboardEvent) => void | boolean;
+};
 
 const SEQUENCE_MS = 1000;
 const shortcuts = new Set<Shortcut>();
@@ -23,7 +26,11 @@ let attached = false;
 
 export function isEditableTarget(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false;
-  return t.isContentEditable || t.contentEditable === "true" || /^(input|textarea|select)$/i.test(t.tagName);
+  return (
+    t.isContentEditable ||
+    t.contentEditable === "true" ||
+    /^(input|textarea|select)$/i.test(t.tagName)
+  );
 }
 
 export function isDialogOpen(doc: Document = document): boolean {
@@ -41,7 +48,12 @@ function parse(keys: string): Step[] {
       const parts = step === "+" ? ["+"] : step.split("+");
       const key = parts[parts.length - 1]!;
       const mods = parts.slice(0, -1);
-      return { key, mod: mods.includes("mod"), shift: mods.includes("shift"), alt: mods.includes("alt") };
+      return {
+        key,
+        mod: mods.includes("mod"),
+        shift: mods.includes("shift"),
+        alt: mods.includes("alt"),
+      };
     });
 }
 
@@ -58,7 +70,8 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || e.repeat) return;
   if (["control", "meta", "shift", "alt"].includes(e.key.toLowerCase())) return;
   const editable = isEditableTarget(e.target);
-  const dialog = isDialogOpen();  const now = Date.now();
+  const dialog = isDialogOpen();
+  const now = Date.now();
   const prev = pending && now - pending.at <= SEQUENCE_MS ? pending.key : null;
   pending = null;
   let startedSequence = false;
@@ -106,17 +119,30 @@ export function registerShortcut(shortcut: Shortcut): () => void {
 
 /** Registered shortcuts that have a description, for the help dialog. */
 export const listShortcuts = (): { keys: string; description: string }[] =>
-  [...shortcuts].flatMap((s) => (s.description ? [{ keys: s.keys, description: s.description }] : []));
+  [...shortcuts].flatMap((s) =>
+    s.description ? [{ keys: s.keys, description: s.description }] : [],
+  );
 
 /** Registers `handler` for `keys` while mounted. The latest handler is always used. */
-export function useShortcut(keys: string, handler: (e: KeyboardEvent) => void | boolean, options: ShortcutOptions = {}): void {
+export function useShortcut(
+  keys: string,
+  handler: (e: KeyboardEvent) => void | boolean,
+  options: ShortcutOptions = {},
+): void {
   const ref = useRef(handler);
   useEffect(() => {
     ref.current = handler;
   });
   const { description, allowInInputs, allowInDialogs } = options;
   useEffect(
-    () => registerShortcut({ keys, description, allowInInputs, allowInDialogs, run: (e) => ref.current(e) }),
+    () =>
+      registerShortcut({
+        keys,
+        description,
+        allowInInputs,
+        allowInDialogs,
+        run: (e) => ref.current(e),
+      }),
     [keys, description, allowInInputs, allowInDialogs],
   );
 }

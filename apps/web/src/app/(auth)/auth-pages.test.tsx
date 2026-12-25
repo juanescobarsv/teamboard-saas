@@ -46,7 +46,10 @@ describe("auth pages", () => {
     process.env[DEMO_KEY] = "true";
     resetEnvCache();
     render(await SignInPage({}));
-    const expected = Object.values(DEMO_USERS_BY_ORG).reduce((n, r) => n + Object.keys(r).length, 0);
+    const expected = Object.values(DEMO_USERS_BY_ORG).reduce(
+      (n, r) => n + Object.keys(r).length,
+      0,
+    );
     expect(screen.getByTestId("demo-sign-in").querySelectorAll("button")).toHaveLength(expected);
     expect(screen.getByTestId("demo-acme-owner")).toBeInTheDocument();
     expect(screen.getByTestId("demo-globex-member")).toBeInTheDocument();
@@ -56,14 +59,25 @@ describe("auth pages", () => {
 describe("invitation return URL", () => {
   it("sign-up prefills the invited address and keeps the return URL on the sign-in link", async () => {
     render(
-      await SignUpPage({ searchParams: Promise.resolve({ next: "/accept-invite/inv_1", email: "invitee@example.com" }) }),
+      await SignUpPage({
+        searchParams: Promise.resolve({
+          next: "/accept-invite/inv_1",
+          email: "invitee@example.com",
+        }),
+      }),
     );
     expect(screen.getByLabelText("Email")).toHaveValue("invitee@example.com");
-    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toContain("next=%2Faccept-invite%2Finv_1");
+    expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toContain(
+      "next=%2Faccept-invite%2Finv_1",
+    );
   });
 
   it("ignores a return URL that is not an invitation path", async () => {
-    render(await SignUpPage({ searchParams: Promise.resolve({ next: "https://evil.example", email: "a@example.com" }) }));
+    render(
+      await SignUpPage({
+        searchParams: Promise.resolve({ next: "https://evil.example", email: "a@example.com" }),
+      }),
+    );
     expect(screen.getByLabelText("Email")).toHaveValue("");
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
   });

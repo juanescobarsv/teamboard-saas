@@ -38,7 +38,10 @@ export function Column({ id, name, tasks, names, canCreate, onAdd, onOpen, canMo
     >
       <header className="flex items-center justify-between px-1">
         <h3 className="text-[13px] font-medium text-text">{name}</h3>
-        <span className="font-mono text-[11px] tabular-nums text-text-2" aria-label={`${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}>
+        <span
+          className="font-mono text-[11px] tabular-nums text-text-2"
+          aria-label={`${tasks.length} ${tasks.length === 1 ? "task" : "tasks"}`}
+        >
           {tasks.length}
         </span>
       </header>

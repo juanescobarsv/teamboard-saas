@@ -11,7 +11,10 @@ export type AuditItem = {
 };
 
 /** Actor display name by user ID. Unknown IDs (a removed member) fall back to a short ID. */
-export function actorLabel(item: Pick<AuditItem, "actorType" | "actorId">, names: Record<string, string>): string {
+export function actorLabel(
+  item: Pick<AuditItem, "actorType" | "actorId">,
+  names: Record<string, string>,
+): string {
   if (item.actorType === "system" || !item.actorId) return "System";
   return names[item.actorId] ?? `User ${item.actorId.slice(0, 8)}`;
 }

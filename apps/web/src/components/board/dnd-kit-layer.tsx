@@ -23,7 +23,10 @@ const COLUMN = "column:";
 
 /** The dragged card is also a drop target; ignore it so the card underneath wins. */
 const collisionDetection: CollisionDetection = (args) => {
-  const others = { ...args, droppableContainers: args.droppableContainers.filter((c) => c.id !== args.active?.id) };
+  const others = {
+    ...args,
+    droppableContainers: args.droppableContainers.filter((c) => c.id !== args.active?.id),
+  };
   const hits = pointerWithin(others);
   return hits.length > 0 ? hits : rectIntersection(others);
 };
@@ -41,17 +44,25 @@ export default function DndKitLayer({ store, columns, onAnnounce, children }: Pr
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor),
   );
-  const titleOf = (id: unknown) => store.getView().tasks.find((t) => `${CARD}${t.id}` === id)?.title ?? "task";
+  const titleOf = (id: unknown) =>
+    store.getView().tasks.find((t) => `${CARD}${t.id}` === id)?.title ?? "task";
   const targetOf = (id: unknown): string => {
     const s = String(id);
-    if (s.startsWith(COLUMN)) return columns.find((c) => `${COLUMN}${c.id}` === s)?.name ?? "column";
+    if (s.startsWith(COLUMN))
+      return columns.find((c) => `${COLUMN}${c.id}` === s)?.name ?? "column";
     const t = store.getView().tasks.find((x) => `${CARD}${x.id}` === s);
     return columns.find((c) => c.id === t?.columnId)?.name ?? "column";
   };
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up ${titleOf(active.id)}.`,
-    onDragOver: ({ active, over }) => (over ? `${titleOf(active.id)} is over ${targetOf(over.id)}.` : `${titleOf(active.id)} is not over a column.`),
-    onDragEnd: ({ active, over }) => (over ? `Dropped ${titleOf(active.id)} in ${targetOf(over.id)}.` : `${titleOf(active.id)} was dropped outside a column.`),
+    onDragOver: ({ active, over }) =>
+      over
+        ? `${titleOf(active.id)} is over ${targetOf(over.id)}.`
+        : `${titleOf(active.id)} is not over a column.`,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `Dropped ${titleOf(active.id)} in ${targetOf(over.id)}.`
+        : `${titleOf(active.id)} was dropped outside a column.`,
     onDragCancel: ({ active }) => `Move of ${titleOf(active.id)} cancelled.`,
   };
 
@@ -63,7 +74,10 @@ export default function DndKitLayer({ store, columns, onAnnounce, children }: Pr
     let target: { toColumnId: string; index: number } | null;
     if (overId.startsWith(COLUMN)) {
       const toColumnId = overId.slice(COLUMN.length);
-      target = { toColumnId, index: tasks.filter((t) => t.columnId === toColumnId && t.id !== taskId).length };
+      target = {
+        toColumnId,
+        index: tasks.filter((t) => t.columnId === toColumnId && t.id !== taskId).length,
+      };
     } else {
       target = dropIndexOnCard(tasks, taskId, overId.slice(CARD.length));
     }
@@ -72,11 +86,19 @@ export default function DndKitLayer({ store, columns, onAnnounce, children }: Pr
     const task = tasks.find((t) => t.id === taskId);
     if (task && task.columnId === target.toColumnId && task.position === position) return;
     onAnnounce(`Moved ${titleOf(active.id)} to ${targetOf(`${COLUMN}${target.toColumnId}`)}.`);
-    void store.dispatch({ mutationId: crypto.randomUUID(), op: { kind: "move", taskId, toColumnId: target.toColumnId, position } });
+    void store.dispatch({
+      mutationId: crypto.randomUUID(),
+      op: { kind: "move", taskId, toColumnId: target.toColumnId, position },
+    });
   }
 
   return (
-    <DndContext sensors={sensors} collisionDetection={collisionDetection} accessibility={{ announcements }} onDragEnd={onDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={collisionDetection}
+      accessibility={{ announcements }}
+      onDragEnd={onDragEnd}
+    >
       {children}
     </DndContext>
   );
@@ -84,7 +106,8 @@ export default function DndKitLayer({ store, columns, onAnnounce, children }: Pr
 
 /** Drag handle for one card. Also registers the whole card as a drop target. At least 44 px on mobile. */
 export function DragHandle({ taskId, title }: { taskId: string; title: string }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging } = useDraggable({ id: `${CARD}${taskId}` });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging } =
+    useDraggable({ id: `${CARD}${taskId}` });
   const drop = useDroppable({ id: `${CARD}${taskId}` });
   const button = useRef<HTMLButtonElement | null>(null);
   // The whole card is the draggable and the drop target; the button only activates the drag.
@@ -97,7 +120,9 @@ export function DragHandle({ taskId, title }: { taskId: string; title: string })
   useEffect(() => {
     const card = button.current?.closest<HTMLElement>("[data-task-id]");
     if (!card) return;
-    card.style.transform = transform ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` : "";
+    card.style.transform = transform
+      ? `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)`
+      : "";
     card.style.zIndex = isDragging ? "30" : "";
     card.style.position = isDragging ? "relative" : "";
     card.style.opacity = isDragging ? "0.85" : "";
@@ -117,7 +142,9 @@ export function DragHandle({ taskId, title }: { taskId: string; title: string })
       {...listeners}
     >
       <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-        {[4, 8, 12].flatMap((y) => [5, 11].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.2" />))}
+        {[4, 8, 12].flatMap((y) =>
+          [5, 11].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.2" />),
+        )}
       </svg>
     </button>
   );
@@ -127,7 +154,11 @@ export function DragHandle({ taskId, title }: { taskId: string; title: string })
 export function DropColumn({ columnId, children }: { columnId: string; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: `${COLUMN}${columnId}` });
   return (
-    <div ref={setNodeRef} data-over={isOver || undefined} className="flex min-h-11 flex-col gap-2 rounded-control transition-colors motion-reduce:transition-none data-[over]:bg-accent/10">
+    <div
+      ref={setNodeRef}
+      data-over={isOver || undefined}
+      className="flex min-h-11 flex-col gap-2 rounded-control transition-colors motion-reduce:transition-none data-[over]:bg-accent/10"
+    >
       {children}
     </div>
   );

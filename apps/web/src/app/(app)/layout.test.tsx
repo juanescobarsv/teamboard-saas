@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ ctx: { user: null, org: null } as { user: unknown; org: unknown } }));
+const state = vi.hoisted(() => ({
+  ctx: { user: null, org: null } as { user: unknown; org: unknown },
+}));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
     throw new Error(`REDIRECT:${to}`);
@@ -25,7 +27,10 @@ describe("(app) layout", () => {
     await expect(AppLayout({ children: null })).rejects.toThrow("REDIRECT:/onboarding");
   });
   it("renders the shell for a member", async () => {
-    state.ctx = { user: { userId: "u" }, org: { role: "member", organizationId: "o", userId: "u" } };
+    state.ctx = {
+      user: { userId: "u" },
+      org: { role: "member", organizationId: "o", userId: "u" },
+    };
     const el = await AppLayout({ children: null });
     expect(el.props.role).toBe("member");
   });

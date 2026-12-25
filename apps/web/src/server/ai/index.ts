@@ -61,7 +61,9 @@ export function instrument(inner: LlmProvider): LlmProvider {
 export function createProvider(id: AiProviderId, opts: ProviderOptions = {}): LlmProvider {
   switch (id) {
     case "replay":
-      return instrument(createReplayProvider(opts.recordings ?? { ...RECORDINGS, ...AGENT_RECORDINGS }));
+      return instrument(
+        createReplayProvider(opts.recordings ?? { ...RECORDINGS, ...AGENT_RECORDINGS }),
+      );
     case "fake":
       return instrument(opts.fake ?? createFakeProvider());
     case "claude-cli":

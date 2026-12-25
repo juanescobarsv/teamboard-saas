@@ -22,5 +22,6 @@ export async function rateLimit(
       window_start = case when ${expired} then now() else rate_limits.window_start end,
       count = case when ${expired} then 1 else rate_limits.count + 1 end
     returning count`);
-  if (Number(res.rows[0]?.count) > limit) throw new RateLimited("Too many requests. Wait a few minutes and try again.");
+  if (Number(res.rows[0]?.count) > limit)
+    throw new RateLimited("Too many requests. Wait a few minutes and try again.");
 }

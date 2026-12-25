@@ -12,8 +12,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/billing", label: "Billing", permission: ["billing", "manage"] },
 ];
 
-export const visibleNav = (role: Role): NavItem[] => NAV_ITEMS.filter((i) => hasPermission(role, i.permission));
+export const visibleNav = (role: Role): NavItem[] =>
+  NAV_ITEMS.filter((i) => hasPermission(role, i.permission));
 
 export function titleFor(pathname: string): string {
-  return NAV_ITEMS.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))?.label ?? "TeamBoard";
+  return (
+    NAV_ITEMS.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))?.label ??
+    "TeamBoard"
+  );
 }

@@ -47,7 +47,12 @@ export function NewBoardDialog({ disabled = false }: { disabled?: boolean }) {
       <Button variant="primary" disabled={disabled} onClick={() => setOpen(true)}>
         New board
       </Button>
-      <Dialog open={open} onOpenChange={close} title="New board" description="Four columns are added: Backlog, In progress, Review and Done.">
+      <Dialog
+        open={open}
+        onOpenChange={close}
+        title="New board"
+        description="Four columns are added: Backlog, In progress, Review and Done."
+      >
         <form onSubmit={submit} className="flex flex-col gap-3">
           <Input
             label="Board name"

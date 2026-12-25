@@ -22,7 +22,12 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
     // Unknown, archived, foreign and forbidden boards are indistinguishable: the 404 page.
     const code = snap.error.code;
     if (code === "not_found" || code === "forbidden" || code === "invalid_input") notFound();
-    return <ErrorState title="The board could not be loaded" description="Reload the page to try again." />;
+    return (
+      <ErrorState
+        title="The board could not be loaded"
+        description="Reload the page to try again."
+      />
+    );
   }
   const names = members.ok ? Object.fromEntries(members.data.map((m) => [m.userId, m.name])) : {};
   return (

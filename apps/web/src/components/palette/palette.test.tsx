@@ -15,7 +15,8 @@ import { PaletteMount } from "./mount";
 import { PaletteCommands } from "./palette-commands";
 
 beforeAll(() => {
-  window.matchMedia ??= ((q: string) => ({ matches: false, media: q }) as MediaQueryList) as typeof window.matchMedia;
+  window.matchMedia ??= ((q: string) =>
+    ({ matches: false, media: q }) as MediaQueryList) as typeof window.matchMedia;
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -59,7 +60,10 @@ describe("palette", () => {
     render(<PaletteMount role="owner" />);
     const dialog = await openPalette();
     const input = within(dialog).getByRole("combobox");
-    const selected = () => within(dialog).getAllByRole("option").findIndex((o) => o.getAttribute("aria-selected") === "true");
+    const selected = () =>
+      within(dialog)
+        .getAllByRole("option")
+        .findIndex((o) => o.getAttribute("aria-selected") === "true");
     expect(selected()).toBe(0);
     fireEvent.keyDown(input, { key: "ArrowDown" });
     await waitFor(() => expect(selected()).toBe(1));
@@ -68,7 +72,12 @@ describe("palette", () => {
   });
 
   it("lists dynamic bus commands only when the role may run them (all four roles)", async () => {
-    const off = registerCommand({ id: "t.audit", title: "Open audit log", permission: ["audit", "read"], run: () => undefined });
+    const off = registerCommand({
+      id: "t.audit",
+      title: "Open audit log",
+      permission: ["audit", "read"],
+      run: () => undefined,
+    });
     for (const role of ROLES) {
       const view = render(<PaletteMount role={role} />);
       const dialog = await openPalette();
@@ -115,9 +124,15 @@ describe("dynamic commands (PaletteCommands)", () => {
   it("lists boards and other organizations, never the active one", async () => {
     setup();
     const dialog = await openPalette();
-    const names = within(dialog).getAllByRole("option").map((o) => o.textContent);
+    const names = within(dialog)
+      .getAllByRole("option")
+      .map((o) => o.textContent);
     expect(names).toEqual(
-      expect.arrayContaining(["Go to board: Roadmap", "Go to board: Ops", "Switch organization: Other Org"]),
+      expect.arrayContaining([
+        "Go to board: Roadmap",
+        "Go to board: Ops",
+        "Switch organization: Other Org",
+      ]),
     );
     expect(names).not.toContain("Switch organization: Active Org");
   });
