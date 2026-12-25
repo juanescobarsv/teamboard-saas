@@ -254,3 +254,7 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 - Weekly summary: above 200 tasks, the tasks of the week come first and the cut is reported.
 - Board: a move never names a card that is still being created as its neighbour.
 - `pnpm format:check` passes and runs in CI. No database migration.
+
+## 2026-12-24 Rate limit hardening
+
+- Task edits and moves are rate limited, addresses are stored as keyed hashes of the network, and old counters are deleted (ADR-054). No database migration.

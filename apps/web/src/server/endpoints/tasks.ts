@@ -215,6 +215,7 @@ export const update = defineAction({
     const prior = await findMutation(tx, org, board.id, input.mutationId);
     if (prior) return fromEvent(prior.event, prior.taskId);
 
+    await limitWrites("edit", ctx, meta, tx);
     const task = await getTask(tx, org, board.id, input.taskId);
     if (task.version !== input.expectedVersion) throw new Stale();
     await assertAssignee(tx, org, input.assigneeId);
@@ -273,6 +274,7 @@ export const move = defineAction({
     const prior = await findMutation(tx, org, board.id, input.mutationId);
     if (prior) return fromEvent(prior.event, prior.taskId);
 
+    await limitWrites("edit", ctx, meta, tx);
     const task = await getTask(tx, org, board.id, input.taskId);
     if (task.version !== input.expectedVersion) throw new Stale();
     const column = await getColumn(tx, org, board.id, input.toColumnId);

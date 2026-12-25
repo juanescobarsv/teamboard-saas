@@ -286,3 +286,10 @@ Accepted: a process that dies during the call leaves one action charged. Rejecte
 ## ADR-053 Removing a member is a change to the board, with events (2026-12-24)
 
 `members.remove` and `members.leave` cleared the assignee of the member's tasks without a version or a board event, so open boards kept the old assignee and their cursor said they were current. They now lock each affected board in id order, bump the task versions and append one `task.updated` per task in the same transaction.
+
+## ADR-054 Task edits have a limit, and limits count networks under a keyed hash (2026-12-24)
+
+Amends ADR-051. Every edit or move of a task adds a board event and an audit row, so `tasks.update` and `tasks.move` now share a limit of 300 per 10 minutes and caller (`TASK_EDIT_RATE_LIMIT_MAX`). A retry with a known `mutationId` is answered before the limit.
+On the demo the caller is the address, now an HMAC with `BETTER_AUTH_SECRET` instead of a plain SHA-256, because the space of IPv4 addresses is small enough to match plain hashes. One IPv6 connection usually has a whole /64, so those addresses count as one caller.
+Counters older than an hour are deleted, once per server instance and then at about 1% of the limited calls, on a separate connection. No migration: the app role already may delete from `rate_limits`.
+Accepted: visitors behind one address share the edit limit too, and the limits still do not cap the total growth of the demo database.
