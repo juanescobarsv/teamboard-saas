@@ -161,7 +161,7 @@ pnpm demo        # or: node scripts/demo.mjs
 
 It installs dependencies, starts Postgres with Docker Compose, builds the shared package, migrates, creates the non-owner app role, seeds the synthetic data, builds the app and serves the production build on http://localhost:3000 with replay AI, fake billing and one-click demo sign-in. Secrets are generated per run and nothing is written to `.env`. If port 5432 or 3000 is taken, set `PG_PORT` or `DEMO_PORT` (for example `PG_PORT=5439 DEMO_PORT=3055 pnpm demo`). Stop the database with `docker compose down`. Verified in a clean copy of the repository on 2026-11-30: `/api/health` returned `{"db":"ok","rls":"enforced"}` and the sign-in page returned 200.
 
-60-second walkthrough (Playwright video, 1360x820, about 5.6 MB): [docs/walkthrough.webm](docs/walkthrough.webm). To re-record the GIF and the video against a freshly seeded running demo: `pnpm exec playwright install chromium`, then `DEMO_URL=http://localhost:3000 pnpm demo:media` (pure JavaScript GIF encoding with pinned devDependencies, no ffmpeg).
+60-second walkthrough (Playwright video, 1360x820, about 5.2 MB): [docs/walkthrough.webm](docs/walkthrough.webm). To re-record the GIF and the video against a freshly seeded running demo: `pnpm exec playwright install chromium`, then `DEMO_URL=http://localhost:3000 pnpm demo:media` (pure JavaScript GIF encoding with pinned devDependencies, no ffmpeg).
 
 **Development setup.** Requirements: Node 22.12+, pnpm 12, Docker. Verified in a clean worktree on 2026-11-30 (`pnpm setup` output, `/api/health` returned `{"db":"ok","rls":"enforced"}`, sign-in page 200). One `.env` at the root configures the app, drizzle-kit and the seed script.
 
