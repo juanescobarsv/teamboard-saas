@@ -1,10 +1,8 @@
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
 import { Conflict, Forbidden, InvalidInput, NotFound } from "@teamboard/shared/errors";
 import { can } from "@teamboard/shared/permissions";
 import { ROLES, type Role } from "@teamboard/shared/roles";
 import type { OrgTx, Tx } from "@/db/tx";
-import { tasks } from "@/db/schema/tenant";
 import {
   addMember,
   countOwners,
@@ -32,6 +30,8 @@ import { defineAction, defineQuery } from "@/server/kit/endpoint";
 import { assertWithinLimit } from "@/server/kit/limits";
 import { rateLimit } from "@/server/kit/rate-limit";
 import { enterOrg, systemOrgContext } from "@/server/kit/system-context";
+import { publishBoardEvent } from "@/server/realtime";
+import { unassignMember } from "@/server/repo/tasks";
 
 /** Invitations live 48 hours. */
 export const INVITATION_TTL_HOURS = 48;
@@ -50,12 +50,17 @@ const acceptLink = (invitationId: string) => `/accept-invite/${invitationId}`;
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-/** Unassigns every task of `userId` in this organization; runs in the removing transaction. */
-async function unassignTasks(tx: OrgTx, organizationId: string, userId: string): Promise<void> {
-  await tx
-    .update(tasks)
-    .set({ assigneeId: null })
-    .where(and(eq(tasks.organizationId, organizationId), eq(tasks.assigneeId, userId)));
+/** Unassigns the member's tasks in the removing transaction; open boards hear of it after commit. */
+async function unassignTasks(
+  tx: OrgTx,
+  ctx: { organizationId: string; userId: string },
+  userId: string,
+  meta: { afterCommit(fn: () => void): void },
+): Promise<void> {
+  const heads = await unassignMember(tx, ctx.organizationId, userId, ctx.userId);
+  meta.afterCommit(() => {
+    for (const h of heads) publishBoardEvent(h.boardId, h.seq);
+  });
 }
 
 /**
@@ -270,7 +275,7 @@ export const removeMember = defineAction({
       if (actorRole !== "owner") throw new Forbidden();
       if ((await countOwners(tx, ctx.organizationId)) <= 1) throw new Conflict("last owner");
     }
-    await unassignTasks(tx, ctx.organizationId, input.userId);
+    await unassignTasks(tx, ctx, input.userId, meta);
     await deleteMember(tx, ctx.organizationId, input.userId);
     await writeAudit(tx, {
       actorId: ctx.userId,
@@ -295,7 +300,7 @@ export const leave = defineAction({
     if (role === "owner" && (await countOwners(tx, ctx.organizationId)) <= 1) {
       throw new Conflict("last owner");
     }
-    await unassignTasks(tx, ctx.organizationId, ctx.userId);
+    await unassignTasks(tx, ctx, ctx.userId, meta);
     await deleteMember(tx, ctx.organizationId, ctx.userId);
     await writeAudit(tx, {
       actorId: ctx.userId,

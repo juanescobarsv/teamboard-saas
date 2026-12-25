@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { BoardEventSchema, type BoardEvent } from "@teamboard/shared/board";
 import { NotFound } from "@teamboard/shared/errors";
 import type { OrgTx } from "@/db/tx";
@@ -150,6 +150,55 @@ export async function getTask(
     );
   if (!row) throw new NotFound();
   return row;
+}
+
+/**
+ * Unassigns every task of `userId`, as a versioned change with one `task.updated` event per task
+ * under each board's lock, so open boards learn about it. Boards are locked in id order; archived
+ * ones are included. Returns the new head of every board touched.
+ */
+export async function unassignMember(
+  tx: OrgTx,
+  organizationId: string,
+  userId: string,
+  actorId: string,
+): Promise<{ boardId: string; seq: number }[]> {
+  const assigned = and(eq(tasks.organizationId, organizationId), eq(tasks.assigneeId, userId));
+  const locked = await tx
+    .select({ id: boards.id, lastSeq: boards.lastSeq })
+    .from(boards)
+    .where(
+      and(
+        eq(boards.organizationId, organizationId),
+        inArray(boards.id, tx.select({ id: tasks.boardId }).from(tasks).where(assigned)),
+      ),
+    )
+    .orderBy(asc(boards.id))
+    .for("update");
+  const heads: { boardId: string; seq: number }[] = [];
+  for (const board of locked) {
+    // One statement per board, however many tasks the member had.
+    const res = await tx.execute<{ seq: number }>(sql`
+      with changed as (
+        update tasks set assignee_id = null, version = version + 1, updated_at = now()
+        where organization_id = ${organizationId} and board_id = ${board.id} and assignee_id = ${userId}
+        returning id, version, number
+      )
+      insert into board_events (id, organization_id, board_id, seq, type, payload, task_id, actor_id)
+      select gen_random_uuid()::text, ${organizationId}, ${board.id},
+        ${board.lastSeq}::int + (row_number() over (order by number))::int, 'task.updated',
+        jsonb_build_object('taskId', id, 'version', version, 'assigneeId', null), id, ${actorId}
+      from changed
+      returning seq`);
+    if (res.rows.length === 0) continue;
+    const seq = board.lastSeq + res.rows.length;
+    await tx
+      .update(boards)
+      .set({ lastSeq: seq })
+      .where(and(eq(boards.organizationId, organizationId), eq(boards.id, board.id)));
+    heads.push({ boardId: board.id, seq });
+  }
+  return heads;
 }
 
 export type ColumnRow = typeof boardColumns.$inferSelect;

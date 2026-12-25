@@ -7,7 +7,13 @@ import { raceN } from "@/test/race";
 import { invitation, member } from "@/db/schema/auth";
 import { tasks } from "@/db/schema/tenant";
 import type { Result } from "@teamboard/shared/errors";
+import { SyncEngine } from "@teamboard/shared/board";
+import { snapshotToState } from "@/components/board/board-store";
+import { withOrgTx } from "@/db/tx";
+import { toBoardEvent } from "@/lib/realtime-client";
+import { readEventsAfter } from "@/server/repo/events";
 import { buildWorld, type World, type WorldUser } from "./__suites__/harness";
+import { snapshot } from "./tasks";
 import {
   INVITATION_TTL_HOURS,
   acceptInvitation,
@@ -440,6 +446,44 @@ describe.skipIf(!dbAvailable)("members and invitations", () => {
         expect(await auditActions(w.a.id)).toContain("member.removed");
         // Removed user has no organization context any more.
         await expect(w.ctxOf(target)).rejects.toThrow();
+      },
+      TIMEOUT,
+    );
+
+    it.each(["remove", "leave"] as const)(
+      "%s: a client that applies the board events ends with the server's tasks",
+      async (how) => {
+        const target = w.a.users.member;
+        const caller = await as(owner());
+        await w.db.owner.db
+          .update(tasks)
+          .set({ assigneeId: target.id })
+          .where(eq(tasks.organizationId, w.a.id));
+        const load = async () => {
+          const res = await snapshot.run(caller, { boardId: w.a.board.id });
+          if (!res.ok) throw new Error(res.error.message);
+          return res.data;
+        };
+        const engine = new SyncEngine(snapshotToState(await load()));
+        const before = engine.seq;
+        const res =
+          how === "remove"
+            ? await removeMember.run(caller, { userId: target.id })
+            : await leave.run(await as(target), {});
+        expect(code(res)).toBe("ok");
+
+        const log = await withOrgTx(caller, (tx) =>
+          readEventsAfter(tx, w.a.id, w.a.board.id, before, 100),
+        );
+        expect(log.map((e) => e.type)).toEqual(["task.updated", "task.updated"]);
+        expect(log.every((e) => e.actorId === (how === "remove" ? caller.userId : target.id))).toBe(true);
+        engine.catchUp(log.map((e) => toBoardEvent(e)!));
+        const after = snapshotToState(await load());
+        expect(engine.getConfirmed()).toEqual(after);
+        expect(Object.values(after.tasks).map((t) => [t.assigneeId, t.version])).toEqual([
+          [null, 2],
+          [null, 2],
+        ]);
       },
       TIMEOUT,
     );
