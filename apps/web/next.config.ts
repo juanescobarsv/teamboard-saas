@@ -6,6 +6,8 @@ loadRootEnv();
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Otherwise `next dev` appends an upgrade-reminder block to the tracked AGENTS.md.
+  experimental: { agentUpgrade: false },
   async headers() {
     const headers = [
       // No script-src: Next's inline bootstrap would need per-request nonces.
