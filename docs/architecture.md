@@ -142,7 +142,7 @@ Protocol:
 - `GET /api/boards/:boardId/events?after=<seq>`. With `Accept: text/event-stream` it streams; otherwise it returns `{ events, lastSeq }` once. Catch-up, polling fallback and the live stream are the same read.
 - Frames: `id: <seq>` + `data: <BoardEvent JSON>`; `retry: 300`; `event: bye` before a planned close; `event: reset` when the client is more than 500 events behind (the client then reloads a snapshot).
 - Server loop per stream: read after cursor, write frames, then `await race(hint(boardId), sleep(REALTIME_POLL_MS))`; stop at `REALTIME_STREAM_MAX_MS` or on client abort. Each read is its own `withOrgTx`, so RLS guards every poll and no connection is held between polls.
-- Client (`lib/realtime-client.ts`): reconnect immediately after `bye`; backoff 250 ms to 5 s with jitter on error; after three failures switch to JSON polling every 2 s and retry SSE every 30 s; close while `document.hidden` and catch up on return; stop on 401 or 404 and report `access_lost`.
+- Client (`lib/realtime-client.ts`): reconnect immediately after `bye`; backoff 250 ms to 5 s with jitter on error; after three failures switch to one JSON polling loop every 2 s and retry SSE every 30 s; the same backoff when a snapshot asked for by `reset` cannot be loaded; close while `document.hidden` and catch up on return; stop on 401 or 404 and report `access_lost`.
 - `SyncEngine` (shared, pure): `confirmed` state at `seq`, a queue of pending mutations, `view = pending rebased over confirmed`. A server event whose `mutationId` matches a pending entry removes it. A gap (`seq` not equal to last + 1) sets `needsCatchUp`. Applying a `seq` at or below the current one is a no-op.
 - Conflict policy: per-task `version`; a write with a stale `expectedVersion` is rejected with `stale`, rolled back locally and followed by a catch-up. Ordering is last-writer-wins by `seq`.
 - Positions are fractional index strings computed on the server under the board lock, stored with `COLLATE "C"`, sorted by `(position, id)`.
@@ -161,7 +161,7 @@ sequenceDiagram
   H->>H: verify signature on the raw body, 5 minute tolerance
   Note over H: invalid = 400, nothing persisted
   H->>P: resolve organization from the customer id (SECURITY DEFINER lookup)
-  H->>P: one transaction, upsert webhook_events by event id and insert a job if new
+  H->>P: one transaction, upsert webhook_events by event id and insert a job if new (requeue it if every attempt had failed)
   H-->>F: 2xx (a duplicate delivery only bumps delivery_count)
   J->>P: claim due jobs FOR UPDATE SKIP LOCKED
   J->>P: BEGIN org-scoped, advisory lock per organization, lock the event row
@@ -175,7 +175,7 @@ sequenceDiagram
 - `handleWebhookRequest(rawBody: string, signature: string | null)` is the entire body of `POST /api/webhooks/billing`; the route only reads `await request.text()` and the header. The fake provider calls the same function directly (ADR-018), so the deploy needs no HTTP hop through Deployment Protection.
 - Verification uses the static `Stripe.webhooks.constructEvent(rawBody, signature, secret, 300)` for both providers. The secret is `STRIPE_WEBHOOK_SECRET` or `BILLING_FAKE_WEBHOOK_SECRET`.
 - Unhandled event types and events for an unknown customer are acknowledged with 200 and not persisted (logged as `ignored` or `unroutable`).
-- Job triggers: Next `after()` in the request that persisted the event; the next webhook; billing page load; the owner's "Retry" button. Backoff 5 s, 30 s, 2 min, 10 min, 1 h; 5 attempts; locks older than 2 minutes are reclaimed.
+- Job triggers: Next `after()` in the request that persisted the event; the next webhook; billing page load; the owner's "Retry" button, which also requeues the organization's failed events. Backoff 5 s, 30 s, 2 min, 10 min, 1 h; 5 attempts; locks older than 2 minutes are reclaimed.
 - "Exactly one transition per event ID": the processor locks the `webhook_events` row and exits if it is already `processed`. "Same final state for every order": state comes from the re-fetch, never from the payload or arrival order.
 - Handled types: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`.
 - Checkout always writes the `billing_customers` mapping before the checkout session is created, so an event can always be routed.
@@ -208,8 +208,8 @@ sequenceDiagram
 - Providers: `replay` (default when deployed; recordings imported statically, keyed by `sha256(feature + normalized input)`; a miss is a typed `replay_miss`), `claude-cli` (spawns `claude -p --model ...` with tools disabled, prompt on stdin, 60 s timeout), `fake` (tests). The `api` provider is cut (ADR-026).
 - The model never sees database IDs: members `m1..`, columns `c1..`, tasks by per-board number `T17`. Aliases outside the request's allowlist are dropped and flagged.
 - NL creation: sentence up to 500 characters; result is a `TaskDraft` with `unresolved` fields; invalid output gets one repair retry, then a plain draft with the sentence as title.
-- Weekly summary: last 7 days, at most 300 events (truncation is flagged); counts (created, completed, overdue) come from SQL and are rendered by the app; the model emits JSON Lines and every line is validated and citation-checked before it is streamed as an NDJSON frame (`item`, `flag`, `counts`, `done`). No activity returns a fixed summary without a model call.
-- Quota: every call (replay included) consumes one monthly AI action; a used-up quota still allows replay on the shared demo organizations (ADR-051); only live providers consume the daily guard (`llm_daily_usage`, bucket `app` or `eval`). A guard refusal consumes no quota.
+- Weekly summary: last 7 days, at most 300 events and 200 tasks (tasks touched in the window first, then open ones; either cut is flagged); counts (created, completed, overdue) come from SQL and are rendered by the app; the model emits JSON Lines and every line is validated and citation-checked before it is streamed as an NDJSON frame (`item`, `flag`, `counts`, `done`). No activity returns a fixed summary without a model call.
+- Quota: every call (replay included) consumes one monthly AI action; a used-up quota still allows replay on the shared demo organizations (ADR-051); only live providers consume the daily guard (`llm_daily_usage`, bucket `app` or `eval`). A guard refusal consumes no quota. The charge commits before the model is called and is given back when the call fails, so a slow model holds no lock and no connection (ADR-052).
 - One `ai_calls` row per request (tokens, latency, API-equivalent cost estimate from a dated price table constant) and one `@opentelemetry/api` span (no-op without an SDK).
 
 ### 3e. MCP server (read-only, ADR-042 to ADR-044)

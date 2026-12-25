@@ -240,3 +240,14 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 
 - Shared demo users keep their seeded memberships, the active organization is per session, creation and AI calls are rate limited, and recorded answers on the seeded organizations stay available when the quota is used up (ADR-051).
 - `tasks.move`: concurrent moves between the same two neighbours no longer get the same position. The free end is now always the current next position in the column, not the caller's possibly outdated neighbour.
+
+## 2026-12-24 Code review fixes
+
+- Task dialog: saving sends only what the user changed, also when somebody else edits the task while the dialog is open.
+- Billing: an event whose five attempts failed is queued again by a new delivery or by "Retry"; before, nothing could process it.
+- AI: no transaction is open during a model call; failed calls give the quota back (ADR-052).
+- Realtime client: one polling loop at a time, and a backoff when the snapshot after `reset` cannot be loaded.
+- Members: removing or leaving writes board events for the unassigned tasks (ADR-053).
+- Weekly summary: above 200 tasks, the tasks of the week come first and the cut is reported.
+- Board: a move never names a card that is still being created as its neighbour.
+- `pnpm format:check` passes and runs in CI. No database migration.
