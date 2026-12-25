@@ -13,7 +13,7 @@ import { withOrgTx } from "@/db/tx";
 import { toBoardEvent } from "@/lib/realtime-client";
 import { readEventsAfter } from "@/server/repo/events";
 import { buildWorld, type World, type WorldUser } from "./__suites__/harness";
-import { snapshot } from "./tasks";
+import { snapshot, update } from "./tasks";
 import {
   INVITATION_TTL_HOURS,
   acceptInvitation,
@@ -488,6 +488,34 @@ describe.skipIf(!dbAvailable)("members and invitations", () => {
           [null, 2],
           [null, 2],
         ]);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "removing a member while tasks on the same board are edited: both finish, 20 rounds",
+      async () => {
+        const target = w.a.users.member;
+        for (let round = 0; round < 20; round++) {
+          await w.reset();
+          await w.db.owner.db
+            .update(tasks)
+            .set({ assigneeId: target.id })
+            .where(eq(tasks.id, w.a.tasks[0]!.id));
+          const caller = await as(owner());
+          const editor = await as(w.a.users.admin);
+          const [removed, edited] = await Promise.all([
+            removeMember.run(caller, { userId: target.id }),
+            update.run(editor, {
+              boardId: w.a.board.id,
+              taskId: w.a.tasks[1]!.id,
+              mutationId: randomUUID(),
+              expectedVersion: 1,
+              title: `Round ${round}`,
+            }),
+          ]);
+          expect([code(removed), code(edited)], `round ${round}`).toEqual(["ok", "ok"]);
+        }
       },
       TIMEOUT,
     );
