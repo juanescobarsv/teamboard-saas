@@ -2,8 +2,11 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetEnvCache } from "@/lib/env";
+import { createFakeProvider } from "@/server/ai";
+import { setActiveProvider } from "@/server/ai/active";
+import { triageApply, triageRun } from "@/server/endpoints/ai-agent";
 import { draftTask } from "@/server/endpoints/ai-nl";
-import { create as createBoard } from "@/server/endpoints/boards";
+import { create as createBoard, rename as renameBoard } from "@/server/endpoints/boards";
 import { create as createOrg } from "@/server/endpoints/org";
 import {
   create as createTask,
@@ -113,6 +116,42 @@ describe.skipIf(!dbAvailable)("write rate limits", () => {
     expect(await codes(2, move)).toEqual(["ok", "rate_limited"]);
     expect(await codes(1, edit)).toEqual(["rate_limited"]);
     expect(await codes(1, () => edit(first))).toEqual(["ok"]);
+  });
+
+  it("counts board renames as edits", async () => {
+    const owner = await w.ctxOf(w.a.users.owner);
+    const rename = () => renameBoard.run(owner, { boardId: w.a.board.id, name: "Renamed" });
+    expect(await codes(3, rename)).toEqual(["ok", "ok", "rate_limited"]);
+  });
+
+  it("counts applied triage suggestions as edits", async () => {
+    vi.stubEnv("TASK_EDIT_RATE_LIMIT_MAX", "1");
+    vi.stubEnv("AI_RATE_LIMIT_MAX", "10");
+    resetEnvCache();
+    const owner = await w.ctxOf(w.a.users.owner);
+    const boardId = w.a.board.id;
+    const suggestions = [1, 2].map((taskNumber) => ({ taskNumber, priority: "low", reason: "x" }));
+    setActiveProvider(
+      createFakeProvider([
+        {
+          text: JSON.stringify({ calls: [], final: { suggestions } }),
+          usage: { inputTokens: 1, outputTokens: 1 },
+          model: "claude-sonnet-5-5",
+        },
+      ]),
+    );
+    try {
+      const run = await triageRun.run(owner, { boardId });
+      if (!run.ok) throw new Error(run.error.message);
+      const { meta } = run.data;
+      const source = { feature: "backlog_triage", provider: "fake", runId: meta.runId };
+      const rest = [...run.data.suggestions];
+      expect(rest).toHaveLength(2);
+      const apply = () => triageApply.run(owner, { boardId, source, ...rest.shift()! });
+      expect(await codes(2, apply)).toEqual(["ok", "rate_limited"]);
+    } finally {
+      setActiveProvider(undefined);
+    }
   });
 
   it("answers a retried task creation from its first result, even over the limit", async () => {

@@ -122,4 +122,23 @@ describe.skipIf(!dbAvailable)("organization endpoints", () => {
     // Sessions of the deleted organization no longer resolve an organization context.
     await expect(w.ctxOf(w.a.users.owner)).rejects.toThrow(/no organization context/);
   });
+
+  it("org.delete refuses while a subscription renews, and works once it is set to end", async () => {
+    await w.reset();
+    const ctx = await w.ctxOf(w.a.users.owner);
+    const set = (status: string, ends: boolean) =>
+      w.db.owner.db.execute(sql`update subscriptions
+        set subscription_id = 'sub_1', status = ${status}, cancel_at_period_end = ${ends}
+        where organization_id = ${w.a.id}`);
+    for (const status of ["active", "past_due"]) {
+      await set(status, false);
+      expect(await remove.run(ctx, {})).toMatchObject({ ok: false, error: { code: "conflict" } });
+    }
+    expect((await w.counts(w.a.id)).subscriptions).toBe(1);
+    await set("active", true);
+    expect(await remove.run(ctx, {})).toMatchObject({ ok: true });
+    await w.reset();
+    await set("canceled", false);
+    expect(await remove.run(await w.ctxOf(w.a.users.owner), {})).toMatchObject({ ok: true });
+  });
 });

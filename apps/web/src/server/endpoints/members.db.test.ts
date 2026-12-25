@@ -520,6 +520,42 @@ describe.skipIf(!dbAvailable)("members and invitations", () => {
       TIMEOUT,
     );
 
+    it.each(["remove", "leave"] as const)(
+      "%s: a task being assigned to the member at that moment does not stay theirs",
+      async (how) => {
+        const target = w.a.users.member;
+        const caller = await as(owner());
+        const leaver = await as(target);
+        const editor = await as(w.a.users.admin);
+        let assigning: Promise<Result<unknown>> | undefined;
+        let going: Promise<Result<unknown>> | undefined;
+        await w.db.owner.db.transaction(async (hold) => {
+          // Stops the assignment at its write, after its membership check.
+          await hold.execute(sql`select 1 from tasks where id = ${w.a.tasks[1]!.id} for update`);
+          assigning = update.run(editor, {
+            boardId: w.a.board.id,
+            taskId: w.a.tasks[1]!.id,
+            mutationId: randomUUID(),
+            expectedVersion: 1,
+            assigneeId: target.id,
+          });
+          await new Promise((r) => setTimeout(r, 500));
+          going =
+            how === "remove"
+              ? removeMember.run(caller, { userId: target.id })
+              : leave.run(leaver, {});
+          await new Promise((r) => setTimeout(r, 500));
+        });
+        expect([code(await assigning!), code(await going!)]).toEqual(["ok", "ok"]);
+        const left = await w.db.owner.db
+          .select({ id: tasks.id })
+          .from(tasks)
+          .where(eq(tasks.assigneeId, target.id));
+        expect(left).toEqual([]);
+      },
+      TIMEOUT,
+    );
+
     it(
       "a member leaves, tasks are unassigned and the audit row is written; foreign IDs are not_found",
       async () => {

@@ -111,6 +111,12 @@ describe.skipIf(!dbAvailable)("realtime.events route (real Postgres)", () => {
     expect(body).toEqual({ events: [], lastSeq: 0, reset: true });
   });
 
+  it("JSON: a cursor ahead of the board (a restored or reseeded database) answers reset", async () => {
+    await as("a");
+    const body = await (await get(w.a.board.id, { after: 40 })).json();
+    expect(body).toEqual({ events: [], lastSeq: 40, reset: true });
+  });
+
   it("rejects a malformed cursor with 400", async () => {
     await as("a");
     const res = await get(w.a.board.id, { after: -1 });
