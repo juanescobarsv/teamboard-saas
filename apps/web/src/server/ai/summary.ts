@@ -59,7 +59,7 @@ export function buildSummaryRequest(input: SummaryInput, signal?: AbortSignal): 
       boardName: input.boardName,
       events: input.events,
       tasks: input.tasks,
-      truncated: input.truncated,
+      truncated: input.eventsTruncated,
     }),
     maxOutputTokens: SUMMARY_MAX_OUTPUT_TOKENS,
     signal,

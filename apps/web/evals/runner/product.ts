@@ -79,6 +79,7 @@ export function toSummaryInput(c: WeeklyCase): SummaryInput {
   return {
     boardName: c.boardName,
     counts: c.counts,
+    eventsTruncated: false,
     truncated: false,
     events: c.events.map((e) => ({
       dayOffset: utcDay(e.at) - end,

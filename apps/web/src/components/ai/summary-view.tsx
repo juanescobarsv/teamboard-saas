@@ -156,7 +156,7 @@ export function SummaryView({ boardId, boardName, taskIds, usage, canGenerate, f
 
       {s.truncated && (
         <p role="status" className="text-[12px] text-text-2">
-          This board had more activity than fits in one summary. Only the most recent events were used.
+          This board had more activity than fits in one summary. Only the most recent events and tasks were used.
         </p>
       )}
 

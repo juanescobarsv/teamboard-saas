@@ -8,6 +8,7 @@ import type { SummaryInput } from "@/server/repo/summary";
 const input: SummaryInput = {
   boardName: "Q4",
   counts: { created: 2, completed: 1, overdue: 0 },
+  eventsTruncated: false,
   truncated: false,
   events: [
     { dayOffset: -1, type: "task.created", taskNumber: 1, title: "One" },
