@@ -31,6 +31,7 @@ import { agentPrompt, type AgentScope } from "@/server/ai/agent/requests";
 import type { OrgContext } from "@/server/auth/org-context";
 import { writeAudit } from "@/server/kit/audit";
 import { defineAction } from "@/server/kit/endpoint";
+import { limitWrites } from "@/server/kit/write-limits";
 import { publishBoardEvent } from "@/server/realtime";
 import { loadDraftContext, loadOrgName, loadTriageTasks } from "@/server/repo/ai-context";
 import { existingAuditIds } from "@/server/repo/audit";
@@ -63,14 +64,15 @@ async function execute(
   feature: AgentFeature,
   scope: AgentScope,
   boardId: string | undefined,
-  signal: AbortSignal | undefined,
+  meta: { request?: Request },
 ): Promise<Run> {
+  await limitWrites("ai", ctx, meta, tx);
   const { system, user } = agentPrompt(feature, scope);
   const provider = activeProvider();
   const result = await tx.transaction(async (sp) => {
     await authorizeAiCall(sp as OrgTx, { provider });
     return runAgent(
-      { feature, system, user, ctx, boardId, provider, signal },
+      { feature, system, user, ctx, boardId, provider, signal: meta.request?.signal },
       provider.id === "claude-cli" ? cliConfig() : undefined,
     );
   });
@@ -147,7 +149,7 @@ export const triageRun = defineAction({
       "backlog_triage",
       { boardName: board },
       input.boardId,
-      meta.request?.signal,
+      meta,
     );
     const v = validateTriage(run.result.text, open, new Set(members.map((m) => m.id)));
     const info = await finish(
@@ -179,7 +181,7 @@ export const bottlenecksRun = defineAction({
       "sprint_bottlenecks",
       { boardName: board },
       input.boardId,
-      meta.request?.signal,
+      meta,
     );
     const evidence = toEvidence(run.result.calls, can(ctx.role, "audit", "read"));
     const v = validateBottlenecks(run.result.text, evidence);
@@ -221,7 +223,7 @@ export const auditDigest = defineAction({
       "audit_digest",
       { orgName: org },
       undefined,
-      meta.request?.signal,
+      meta,
     );
     const parsed = parseDigest(run.result.text);
     const cited = parsed ? [...new Set(parsed.flatMap((i) => i.citations))] : [];

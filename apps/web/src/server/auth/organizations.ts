@@ -81,16 +81,19 @@ export async function createOrganizationWithOwner(
   return { id, name: input.name, slug };
 }
 
-/** Points the user's sessions at `organizationId` (null clears it). */
+/**
+ * Points the calling session at `organizationId` (null clears it). The user's other sessions keep
+ * theirs: on the public demo they belong to other visitors.
+ */
 export async function setActiveOrganization(
   tx: Tx,
-  userId: string,
+  caller: { userId: string; sessionId: string },
   organizationId: string | null,
 ): Promise<void> {
   await tx
     .update(session)
     .set({ activeOrganizationId: organizationId })
-    .where(eq(session.userId, userId));
+    .where(and(eq(session.id, caller.sessionId), eq(session.userId, caller.userId)));
 }
 
 /** Deletes the organization; tenant tables, members and invitations cascade. */

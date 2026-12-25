@@ -235,3 +235,7 @@ All numbers below are from real runs on one Apple-silicon laptop, production bui
 - UI: AI tools row on the board and a "Commands" button in the header (touch path), recorded answers say so, the usage meter refreshes after a run, a past fake renewal date rolls forward.
 - Web: security headers, robots.txt, sitemap.xml; `/dev/*` is served in development only. `cross-spawn` and `hono` overridden to patched versions.
 - Docs: test, coverage and endpoint counts re-measured; triage exact match and do-nothing baseline published next to the headline.
+
+## 2026-12-24 Demo hardening
+
+- Shared demo users keep their seeded memberships, the active organization is per session, creation and AI calls are rate limited, and recorded answers on the seeded organizations stay available when the quota is used up (ADR-051).

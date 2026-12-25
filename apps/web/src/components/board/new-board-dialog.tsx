@@ -8,6 +8,7 @@ import { Button, Dialog, Input } from "@/components/ui";
 const MESSAGES: Record<string, string> = {
   limit_reached: "Your plan's board limit is reached. Upgrade to add more boards.",
   forbidden: "You do not have permission to create boards.",
+  rate_limited: "Too many new boards. Wait a few minutes and try again.",
   invalid_input: "Enter a name of 1 to 80 characters.",
 };
 

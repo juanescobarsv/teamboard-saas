@@ -20,6 +20,7 @@ export type OrgContext = {
 /** Session-only context for endpoints with `access.kind = "user"`. */
 export type UserContext = {
   readonly userId: string;
+  readonly sessionId: string;
   readonly email: string;
   readonly activeOrganizationId: string | null;
 };
@@ -67,6 +68,7 @@ export async function resolveUserContextWith(
   if (!session) return null;
   return mintUserContext({
     userId: session.user.id,
+    sessionId: session.session.id,
     email: session.user.email,
     activeOrganizationId: session.session.activeOrganizationId ?? null,
   });

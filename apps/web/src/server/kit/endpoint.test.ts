@@ -47,6 +47,7 @@ const { getEndpoint, listEndpoints } = await import("./registry");
 const user = (extra: Partial<UserContext> = {}): UserContext => {
   const ctx = {
     userId: "u1",
+    sessionId: "s1",
     email: "someone@example.test",
     activeOrganizationId: "o1",
     ...extra,

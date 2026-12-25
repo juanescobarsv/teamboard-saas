@@ -1,0 +1,97 @@
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetEnvCache } from "@/lib/env";
+import { draftTask } from "@/server/endpoints/ai-nl";
+import { create as createBoard } from "@/server/endpoints/boards";
+import { create as createOrg } from "@/server/endpoints/org";
+import { create as createTask } from "@/server/endpoints/tasks";
+import { buildWorld, type World } from "@/server/endpoints/__suites__/harness";
+import { dbAvailable } from "@/test/db-harness";
+import { limitWrites } from "./write-limits";
+
+const request = vi.hoisted(() => ({ ip: null as string | null }));
+vi.mock("next/headers", () => ({
+  headers: async () => {
+    if (!request.ip) throw new Error("outside a request scope");
+    return new Headers({ "x-forwarded-for": request.ip });
+  },
+}));
+
+describe.skipIf(!dbAvailable)("write rate limits", () => {
+  let w: World;
+  beforeAll(async () => {
+    w = await buildWorld();
+  }, 120_000);
+  beforeEach(async () => {
+    request.ip = null;
+    for (const k of ["ORG_CREATE", "BOARD_CREATE", "TASK_CREATE", "AI"]) vi.stubEnv(`${k}_RATE_LIMIT_MAX`, "2");
+    vi.stubEnv("DEMO_MODE", "false");
+    resetEnvCache();
+    await w.reset();
+    await w.db.owner.db.execute(sql`delete from rate_limits`);
+  });
+  afterAll(async () => {
+    vi.unstubAllEnvs();
+    resetEnvCache();
+    await w.close();
+  });
+
+  const codes = async (n: number, call: () => Promise<{ ok: boolean; error?: { code: string } }>) => {
+    const out: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const r = await call();
+      out.push(r.ok ? "ok" : r.error!.code);
+    }
+    return out;
+  };
+
+  it("refuses the call after the limit on organization, board and task creation and on AI calls", async () => {
+    const owner = await w.ctxOf(w.a.users.owner);
+    const boardId = w.a.board.id;
+    expect(await codes(3, () => draftTask.run(owner, { boardId, sentence: "no recording" }))).toEqual([
+      "ok",
+      "ok",
+      "rate_limited",
+    ]);
+    const task = () =>
+      createTask.run(owner, { boardId, columnId: w.a.columns[0]!.id, mutationId: w.id(), title: "T" });
+    expect(await codes(3, task)).toEqual(["ok", "ok", "rate_limited"]);
+    const user = await w.userCtxOf(w.b.users.member);
+    expect(await codes(3, () => createOrg.run(user, { name: "O" }))).toEqual(["ok", "ok", "rate_limited"]);
+    await w.db.owner.db.execute(sql`update subscriptions set plan = 'pro' where organization_id = ${w.a.id}`);
+    expect(await codes(3, () => createBoard.run(owner, { name: "B" }))).toEqual(["ok", "ok", "rate_limited"]);
+  });
+
+  it("answers a retried task creation from its first result, even over the limit", async () => {
+    const owner = await w.ctxOf(w.a.users.owner);
+    const input = { boardId: w.a.board.id, columnId: w.a.columns[0]!.id, mutationId: w.id(), title: "T" };
+    expect(await codes(4, () => createTask.run(owner, input))).toEqual(["ok", "ok", "ok", "ok"]);
+  });
+
+  const hit = (userId: string) =>
+    limitWrites("board", { userId }, {}, w.db.owner.db).then(
+      () => "ok",
+      (e: { code: string }) => e.code,
+    );
+
+  it("counts per user outside the demo, whatever the address", async () => {
+    request.ip = "192.0.2.1";
+    expect([await hit("u1"), await hit("u1"), await hit("u1"), await hit("u2")]).toEqual([
+      "ok",
+      "ok",
+      "rate_limited",
+      "ok",
+    ]);
+  });
+
+  it("counts per address on the demo, where visitors share the seeded users", async () => {
+    vi.stubEnv("DEMO_MODE", "true");
+    resetEnvCache();
+    request.ip = "192.0.2.1";
+    expect([await hit("u1"), await hit("u2"), await hit("u1")]).toEqual(["ok", "ok", "rate_limited"]);
+    request.ip = "192.0.2.2";
+    expect(await hit("u1")).toBe("ok");
+    const { rows } = await w.db.owner.db.execute<{ key: string }>(sql`select key from rate_limits`);
+    expect(JSON.stringify(rows)).not.toContain("192.0.2");
+  });
+});

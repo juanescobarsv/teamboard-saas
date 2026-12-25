@@ -22,7 +22,7 @@ export function OnboardingForm() {
       if (!res.ok) {
         setFailure(
           res.error.code === "rate_limited"
-            ? { kind: "rate_limited", title: "Too many attempts", description: "Wait a minute, then try again." }
+            ? { kind: "rate_limited", title: "Too many attempts", description: "Wait a few minutes, then try again." }
             : {
                 kind: "error",
                 title: res.error.code === "invalid_input" ? "Check the name" : "Something went wrong",

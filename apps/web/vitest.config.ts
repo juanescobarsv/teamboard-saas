@@ -44,6 +44,16 @@ export default defineConfig({
           include: ["src/{lib,server,db,test}/**/*.test.ts"],
           globalSetup: ["./src/test/global-setup.ts"],
           testTimeout: 30_000,
+          // Suites write in bulk as one user; `write-limits.db.test.ts` sets its own limits. The
+          // endpoints validate the whole environment, so the fake billing secret must be present.
+          env: {
+            BILLING_FAKE_WEBHOOK_SECRET: "b".repeat(32),
+            BETTER_AUTH_SECRET: "a".repeat(32),
+            ORG_CREATE_RATE_LIMIT_MAX: "1000",
+            BOARD_CREATE_RATE_LIMIT_MAX: "1000",
+            TASK_CREATE_RATE_LIMIT_MAX: "1000",
+            AI_RATE_LIMIT_MAX: "1000",
+          },
           hookTimeout: 30_000,
         },
       },
